@@ -56,6 +56,7 @@
     document.body.appendChild(m);
     m.querySelector("#perm-q").addEventListener("input", function (e) { state.q = e.target.value.trim().toLowerCase(); render(); });
     m.querySelector("#perm-list").addEventListener("click", onClick);
+    m.querySelector("#perm-summary").addEventListener("click", function (e) { var b = e.target.closest("[data-ps]"); if (!b) return; state.sortSeen = b.dataset.ps === "seen"; render(); });
     return m;
   }
   async function open() {
@@ -102,6 +103,7 @@
     try {
       var r = await c.rpc("permission_list");
       if (r.error) throw r.error;
+      await Promise.all([loadSeen(), loadInactive()]);
       state.list = (r.data || []).filter(function (u) { return u.app_role !== "viewer" && String(u.login_id).toLowerCase() !== "test"; });
       render();
     } catch (e) {
@@ -111,19 +113,83 @@
     } finally { state.loading = false; }
   }
 
+  // ---------- 아이디별 최근 접속 · 로그인 ----------
+  state.seen = null; state.sortSeen = false;
+  async function loadSeen() {
+    var c = client(); if (!c) return;
+    try {
+      var r = await c.rpc("user_last_seen");
+      if (r.error) { state.seen = { _err: String(r.error.message) }; return; }
+      state.seen = {}; (r.data || []).forEach(function (x) { state.seen[String(x.login_id).toLowerCase()] = x; });
+    } catch (e) { state.seen = { _err: String(e) }; }
+  }
+  function ago(iso) {
+    if (!iso) return null;
+    var d = new Date(iso), now = new Date(), two = function (n) { return String(n).padStart(2, "0"); };
+    var day0 = function (x) { return new Date(x.getFullYear(), x.getMonth(), x.getDate()); };
+    var days = Math.round((day0(now) - day0(d)) / 86400000), hm = two(d.getHours()) + ":" + two(d.getMinutes());
+    var text = days === 0 ? "오늘 " + hm : days === 1 ? "어제 " + hm : (d.getMonth() + 1) + "/" + d.getDate() + " (" + days + "일 전)";
+    return { text: text, days: days };
+  }
+  function seenHtml(id) {
+    if (!state.seen) return "";
+    if (state.seen._err) return /user_last_seen|schema cache|404/i.test(state.seen._err) ? '<div class="perm-seen none">최근 접속은 DB 설정(25_아이디별_최근접속.sql)을 실행하면 보여요.</div>' : "";
+    var x = state.seen[String(id).toLowerCase()] || {};
+    var v = ago(x.last_visit), l = ago(x.last_sign_in);
+    var cls = !v ? " none" : v.days === 0 ? " today" : v.days >= 14 ? " old" : "";
+    return '<div class="perm-seen' + cls + '"><i class="fa-regular fa-clock"></i> 최근 접속 <b>' + (v ? esc(v.text) : "기록 없음") + '</b>' +
+      (x.visits_30d ? '<span>· 30일 ' + x.visits_30d + '회</span>' : '') +
+      (l ? '<span>· 로그인 ' + esc(l.text) + '</span>' : '') + '</div>';
+  }
+  // ---------- 미접속 경고 · 차단 (27번 SQL) ----------
+  state.inactive = null;
+  async function loadInactive() {
+    var c = client(); if (!c) return;
+    try { var r = await c.rpc("inactive_status"); state.inactive = r.error ? null : {}; if (!r.error) (r.data || []).forEach(function (x) { state.inactive[String(x.login_id).toLowerCase()] = x; }); }
+    catch (e) { state.inactive = null; }
+  }
+  function warnHtml(id) {
+    var x = state.inactive && state.inactive[String(id).toLowerCase()];
+    if (!x || !x.warn_count) return "";
+    return '<span class="perm-warn">미접속 경고 ' + x.warn_count + '회</span>';
+  }
+  function blockedHtml() {
+    if (!state.inactive) return "";
+    var list = Object.keys(state.inactive).map(function (k) { return state.inactive[k]; }).filter(function (x) { return x.blocked; });
+    if (!list.length) return "";
+    return '<div class="perm-blocked"><div class="perm-blocked-title"><i class="fa-solid fa-ban"></i> 차단된 아이디 ' + list.length + '명</div>' +
+      list.map(function (x) {
+        var d = x.blocked_at ? new Date(x.blocked_at) : null;
+        return '<div class="perm-blocked-row"><div><b>' + esc(nameOf(x.login_id) || x.login_id) + '</b> <span class="perm-id">' + esc(x.login_id) + '</span>' +
+          '<small>' + (d ? (d.getMonth() + 1) + '/' + d.getDate() + ' 정지 · ' : '') + '미접속 경고 ' + (x.warn_count || 0) + '회</small></div>' +
+          '<button type="button" class="perm-unblock" data-unblock="' + esc(x.login_id) + '">정지 해제</button></div>';
+      }).join("") + '</div>';
+  }
+  async function unblock(id) {
+    var c = client(); if (!c || !isManager()) return;
+    try {
+      var r = await c.rpc("unblock_user", { p_login_id: id });
+      if (r.error) throw r.error;
+      toast((nameOf(id) || id) + " 정지를 해제했어요. 경고 횟수도 0으로 돌렸어요.", "success");
+      await load();
+    } catch (e) { toast("차단 해제 실패: " + ((e && e.message) || e), "danger"); }
+  }
+  function lastVisitMs(u) { var x = state.seen && !state.seen._err && state.seen[String(u.login_id).toLowerCase()]; return x && x.last_visit ? new Date(x.last_visit).getTime() : 0; }
+
   function render() {
     var box = document.getElementById("perm-list"); if (!box) return;
     var list = state.list.filter(function (u) {
       if (!state.q) return true;
       return String(u.login_id).toLowerCase().indexOf(state.q) !== -1 || nameOf(u.login_id).indexOf(state.q) !== -1;
     });
+    if (state.sortSeen) list = list.slice().sort(function (a, b) { return lastVisitMs(b) - lastVisitMs(a); });
     var sum = KINDS.map(function (k) {
       var n = state.list.filter(function (u) { return MANAGERS.indexOf(String(u.login_id).toLowerCase()) !== -1 || modeOf(u, k.key) !== "off"; }).length;
       return '<span><i class="fa-solid ' + k.icon + '"></i> ' + k.label + ' <b>' + n + '</b>명</span>';
     }).join("");
-    document.getElementById("perm-summary").innerHTML = sum;
-    if (!list.length) { box.innerHTML = '<div class="tb-empty">검색 결과가 없어요.</div>'; return; }
-    box.innerHTML = list.map(function (u) {
+    document.getElementById("perm-summary").innerHTML = sum + '<span class="perm-sort"><button type="button" data-ps="name" class="' + (state.sortSeen ? '' : 'on') + '">아이디순</button><button type="button" data-ps="seen" class="' + (state.sortSeen ? 'on' : '') + '">최근 접속순</button></span>';
+    if (!list.length) { box.innerHTML = blockedHtml() + '<div class="tb-empty">검색 결과가 없어요.</div>'; return; }
+    box.innerHTML = blockedHtml() + list.map(function (u) {
       var id = String(u.login_id), mgr = MANAGERS.indexOf(id.toLowerCase()) !== -1, nm = nameOf(id);
       var rows = KINDS.map(function (k) {
         if (mgr) return '<div class="perm-kind"><span class="perm-kind-label"><i class="fa-solid ' + k.icon + '"></i> ' + k.label + '</span><span class="perm-fixed">관리자 · 항상</span></div>';
@@ -135,8 +201,8 @@
       }).join("");
       var any = mgr || KINDS.some(function (k) { return modeOf(u, k.key) !== "off"; });
       return '<div class="perm-row' + (any ? " on" : "") + '"><div class="perm-who"><b>' + esc(nm || id) + '</b>' + (nm ? '<span class="perm-id">' + esc(id) + '</span>' : '') +
-        (mgr ? '<span class="si-tag">관리자</span>' : u.app_role === "admin" ? '<span class="si-tag gray">admin</span>' : '') +
-        (mgr ? '' : '<button type="button" class="perm-pw-btn" data-pw="' + esc(id) + '"><i class="fa-solid fa-key"></i> 비밀번호 초기화</button>') + '</div>' + rows + '</div>';
+        (mgr ? '<span class="si-tag">관리자</span>' : u.app_role === "admin" ? '<span class="si-tag gray">admin</span>' : '') + warnHtml(id) +
+        (mgr ? '' : '<button type="button" class="perm-pw-btn" data-pw="' + esc(id) + '"><i class="fa-solid fa-key"></i> 비밀번호 초기화</button>') + '</div>' + seenHtml(id) + rows + '</div>';
     }).join("");
   }
 
@@ -184,6 +250,7 @@
   }
 
   async function onClick(e) {
+    var ub = e.target.closest("[data-unblock]"); if (ub) { ub.disabled = true; unblock(ub.dataset.unblock); return; }
     var pwb = e.target.closest(".perm-pw-btn"); if (pwb) { if (isManager()) openPw(pwb.dataset.pw); return; }
     var b = e.target.closest(".perm-seg"); if (!b || b.disabled) return;
     var id = b.dataset.id, kind = KINDS.find(function (k) { return k.key === b.dataset.k; }), m = b.dataset.m;

@@ -16,8 +16,10 @@
   <script src="https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
   
   <link rel="stylesheet" href="style.css?v=2.5.0">
-  <link rel="stylesheet" href="mobile.css?v=2.9.63">
+  <link rel="stylesheet" href="mobile.css?v=2.9.68">
+  <link rel="stylesheet" href="xmas.css?v=1.0.2">   <!-- 크리스마스 시즌 테마 (끄려면 이 줄과 아래 xmas.js 줄 삭제) -->
   <link rel="stylesheet" href="design.css?v=1.2.0">
+  <link rel="stylesheet" href="store-theme.css?v=1.2.0">   <!-- 스토어형 디자인 (끄려면 이 줄과 store-theme.js 줄 삭제) -->
   <style>
   .selected-card {
     border: 2px solid #18181b !important;
@@ -162,25 +164,25 @@
   </style>
 </head>
 <body>
-  <!-- LOGIN OVERLAY SCREEN - Autumn Fall Season Edition 🍁 -->
+  <!-- LOGIN OVERLAY SCREEN - 시즌 장식은 xmas.css 에서 (크리스마스) -->
   <div id="login-overlay" class="login-overlay active">
     <!-- Falling Autumn Leaves Effect -->
     <div class="autumn-leaves-container" aria-hidden="true">
-      <span class="autumn-leaf leaf-1">🍁</span>
-      <span class="autumn-leaf leaf-2">🍂</span>
-      <span class="autumn-leaf leaf-3">🍁</span>
-      <span class="autumn-leaf leaf-4">🌾</span>
-      <span class="autumn-leaf leaf-5">🍂</span>
-      <span class="autumn-leaf leaf-6">🍁</span>
-      <span class="autumn-leaf leaf-7">🍂</span>
-      <span class="autumn-leaf leaf-8">🍁</span>
+      <span class="autumn-leaf leaf-1">❄</span>
+      <span class="autumn-leaf leaf-2">❅</span>
+      <span class="autumn-leaf leaf-3">❆</span>
+      <span class="autumn-leaf leaf-4">✦</span>
+      <span class="autumn-leaf leaf-5">❄</span>
+      <span class="autumn-leaf leaf-6">❅</span>
+      <span class="autumn-leaf leaf-7">❆</span>
+      <span class="autumn-leaf leaf-8">❄</span>
     </div>
 
     <div class="login-card">
       <div class="login-brand">
         <div class="login-logo"><i class="fa-solid fa-boxes-stacked"></i></div>
         <div class="login-brand-text">
-          <span class="autumn-edition-badge">🍁 2026 가을</span>
+          <span class="autumn-edition-badge">🎄 Merry Christmas</span>
           <h2>세일즈 창고</h2>
           <p>송도 스토어 입출고 · 재고 관리</p>
         </div>
@@ -216,7 +218,7 @@
         <span class="login-guest-go">입력 <i class="fa-solid fa-chevron-right"></i></span>
       </button>
 
-      <div class="login-temp-pw">
+      <div class="login-temp-pw" style="display:none">   <!-- 임시 비밀번호 안내 숨김 (2026-11-30) -->
         <div class="login-temp-pw-icon"><i class="fa-solid fa-key"></i></div>
         <div class="login-temp-pw-body">
           <b>처음 로그인하시나요?</b>
@@ -233,7 +235,7 @@
       <div class="logo-area">
         <i class="fa-solid fa-boxes-stacked logo-icon" style="color:#c2410c;"></i>
         <div>
-          <h1 class="app-title" style="display:flex; align-items:center; gap:4px;">세일즈 창고<span class="title-long">&nbsp;입출고</span> <span style="font-size:12px;">🍁</span></h1>
+          <h1 class="app-title" style="display:flex; align-items:center; gap:4px;">세일즈 창고<span class="title-long">&nbsp;입출고</span> <span style="font-size:12px;">🎄</span></h1>
           <span class="app-subtitle">모바일 재고 관리 시스템</span>
         </div>
       </div>
@@ -3716,8 +3718,10 @@
   <script src="cyclecount.js?v=1.1.2"></script>
   <script src="storecheck.js?v=1.10.2"></script>
   <script src="urgentcheck.js?v=1.3.1"></script>
-  <script src="perms.js?v=1.3.0"></script>
+  <script src="perms.js?v=1.5.2"></script>
   <script src="freenote.js?v=2.0.3"></script>
-  <script src="enhance.js?v=2.20.0"></script>
+  <script src="enhance.js?v=2.25.0"></script>
+  <script src="xmas.js?v=1.0.0"></script>
+  <script src="store-theme.js?v=1.2.0"></script>
 </body>
 </html>

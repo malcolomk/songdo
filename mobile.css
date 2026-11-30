@@ -1361,3 +1361,39 @@ body.tb-sheet-open { overflow: hidden; }
 .fn-upmsg.info { background: #eff6ff; color: #1e40af; }
 .fn-upmsg.ok { background: #ecfdf5; color: #065f46; }
 .fn-upmsg.err { background: #fef2f2; color: #b91c1c; border: 1px solid #fecaca; }
+/* 겨울 눈 효과 (입출고 등록 화면) */
+#winter-snow { position: fixed; inset: 0; pointer-events: none; z-index: 9000; }
+/* 권한 관리: 아이디별 최근 접속 */
+.perm-seen { display: flex; flex-wrap: wrap; align-items: center; gap: 3px 6px; font-size: 11.5px; color: #64748b; margin: -2px 0 6px; }
+.perm-seen i { font-size: 10.5px; color: #94a3b8; }
+.perm-seen b { color: #334155; font-weight: 800; }
+.perm-seen span { color: #94a3b8; }
+.perm-seen.today b { color: #047857; }
+.perm-seen.old b { color: #dc2626; }
+.perm-seen.none b { color: #cbd5e1; }
+.perm-sort { margin-left: auto; display: inline-flex; gap: 4px; }
+.perm-sort button { height: 26px; padding: 0 9px; border-radius: 999px; border: 1px solid #e2e8f0; background: #fff; color: #64748b; font-size: 11.5px; font-weight: 800; cursor: pointer; }
+.perm-sort button.on { background: #0e7490; border-color: #0e7490; color: #fff; }
+/* 2주 미접속 경고창 */
+.inactive-warn { z-index: 10150 !important; }
+.inactive-warn .perm-pw-box { text-align: center; }
+.iw-icon { width: 56px; height: 56px; margin: 0 auto 10px; border-radius: 50%; background: #fef3c7; color: #d97706; display: flex; align-items: center; justify-content: center; font-size: 24px; }
+.iw-title { font-size: 17px; font-weight: 900; color: #92400e; margin-bottom: 8px; }
+.iw-body { font-size: 13.5px; color: #374151; line-height: 1.6; margin-bottom: 16px; }
+.iw-body small { display: block; margin-top: 6px; color: #9ca3af; font-size: 11.5px; }
+.iw-ok { background: #d97706 !important; }
+.iw-count { display: inline-block; margin: 6px 0 2px; padding: 2px 10px; border-radius: 999px; background: #fef3c7; color: #b45309; font-weight: 900; font-size: 12.5px; }
+.inactive-warn.blocked .iw-icon { background: #fee2e2; color: #dc2626; }
+.inactive-warn.blocked .iw-title { color: #b91c1c; }
+.inactive-warn.blocked .iw-count { background: #fee2e2; color: #b91c1c; }
+.iw-blocked { color: #b91c1c; }
+.inactive-warn.blocked .iw-ok { background: #dc2626 !important; }
+/* 권한 관리: 미접속 경고 · 차단 */
+.perm-warn { font-size: 10.5px; font-weight: 900; color: #b45309; background: #fef3c7; border-radius: 999px; padding: 1px 7px; }
+.perm-blocked { border: 1.5px solid #fecaca; background: #fff5f5; border-radius: 12px; padding: 10px 12px; margin-bottom: 8px; }
+.perm-blocked-title { font-size: 13px; font-weight: 900; color: #b91c1c; margin-bottom: 4px; }
+.perm-blocked-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 7px 0; border-top: 1px dashed #fecaca; }
+.perm-blocked-row small { display: block; font-size: 11px; color: #9ca3af; margin-top: 1px; }
+.perm-unblock { flex-shrink: 0; height: 32px; padding: 0 12px; border-radius: 9px; border: 0; background: #dc2626; color: #fff; font-size: 12px; font-weight: 800; cursor: pointer; }
+.perm-unblock:disabled { opacity: .6; }
+.login-temp-pw { display: none !important; }   /* 로그인 화면 임시 비밀번호 안내 숨김 */

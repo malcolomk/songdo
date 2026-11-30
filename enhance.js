@@ -1155,10 +1155,16 @@ window.closeDevNotice = function () {
 // · 2분마다(그리고 앱으로 돌아올 때) index.html 을 다시 받아 파일 버전(?v=…)이 바뀌었는지 확인
 // · 바뀌었으면 위쪽에 "새 버전" 알림 → 입력 중이 아니면 10초 뒤 자동 새로고침
 // · 입력 창/팝업이 열려 있거나, 입력칸에 쓰는 중이거나, 담아 둔 목록이 있으면 기다렸다가 적용
+// · (2026-11-30) 하루가 지나면(한국 날짜 기준) 버전이 같아도 한 번 새로고침 → 매일 최신 파일로 시작
+// · (2026-11-30) 열자마자 바로 확인 · 새로고침할 때 캐시를 건너뛰어 예전 화면이 다시 뜨지 않게
 (function () {
   "use strict";
   var CHECK_MS = 120000, WAIT_S = 10;
   var pending = false, countdown = null, left = 0, checking = false;
+  function kstDay() { return new Date(Date.now() + 9 * 3600000).toISOString().slice(0, 10); }
+  var loadDay = kstDay();
+  // 새로고침용으로 붙였던 ?r= 는 주소창에서 지움
+  try { if (/[?&]r=\d+/.test(location.search)) history.replaceState(null, "", location.pathname + location.search.replace(/([?&])r=\d+&?/, "$1").replace(/[?&]$/, "") + location.hash); } catch (e) {}
 
   function sig(list) { return list.map(function (u) { return String(u).replace(/^.*\//, ""); }).filter(function (u) { return /\?v=/.test(u); }).sort().join("|"); }
   function currentSig() {
@@ -1171,6 +1177,9 @@ window.closeDevNotice = function () {
   function busy() {
     try {
       var ae = document.activeElement;
+      // 로그인 화면에 커서만 있는 건 바쁜 게 아님 (비밀번호를 치는 중일 때만 기다림)
+      var lo = document.getElementById("login-overlay");
+      if (lo && lo.classList.contains("active")) { var pw = document.getElementById("login-pw"); return !!(pw && pw.value); }
       if (ae && /^(INPUT|TEXTAREA|SELECT)$/.test(ae.tagName) && ae.type !== "checkbox" && ae.type !== "radio") return true;
       if (document.querySelector(".tb-sheet-backdrop.active")) return true;
       var modals = document.querySelectorAll(".modal-backdrop, .modal");
@@ -1195,18 +1204,32 @@ window.closeDevNotice = function () {
     return b;
   }
   function setText(t) { var el = document.getElementById("app-update-text"); if (el) el.textContent = t; }
-  function reload() { try { window.__appLoggingOut = true; } catch (e) {} location.reload(); }
+  function reload() {
+    try { window.__appLoggingOut = true; } catch (e) {}
+    // 브라우저 캐시를 건너뛰고 index.html 을 새로 받도록 주소에 한 번만 표시를 붙임
+    var q = location.search.replace(/([?&])r=\d+&?/, "$1").replace(/[?&]$/, "");
+    location.replace(location.pathname + (q ? q + "&" : "?") + "r=" + Date.now() + location.hash);
+  }
+  function startPending(text) {
+    if (pending) return;
+    pending = true; left = WAIT_S;
+    bar().classList.add("show"); if (text) setText(text);
+    tick(); countdown = setInterval(tick, 1000);
+  }
 
   function tick() {
     if (!pending) return;
-    if (busy()) { left = WAIT_S; setText("새 버전이 있어요 · 입력이 끝나면 자동으로 새로고침돼요"); return; }
+    var what = kstDay() !== loadDay ? "오늘 첫 접속이라 최신 버전으로" : "새 버전이 있어요";
+    if (busy()) { left = WAIT_S; setText(what + " · 입력이 끝나면 자동으로 새로고침돼요"); return; }
     left--;
     if (left <= 0) { clearInterval(countdown); reload(); return; }
-    setText("새 버전이 있어요 · " + left + "초 뒤 자동 새로고침");
+    setText(what + " · " + left + "초 뒤 자동 새로고침");
   }
 
   async function check() {
     if (checking || pending || document.hidden) return;
+    // 하루가 지났으면 버전과 상관없이 한 번 새로고침
+    if (kstDay() !== loadDay) { startPending("하루가 지나 최신 버전으로 새로고침할게요"); return; }
     checking = true;
     try {
       var url = location.pathname.replace(/[^\/]*$/, "") + "index.html?_=" + Date.now();
@@ -1216,11 +1239,7 @@ window.closeDevNotice = function () {
         while ((m = re.exec(html))) arr.push(m[1]);
         var remote = sig(arr);
         if (mine === null) mine = currentSig();
-        if (remote && mine && remote !== mine) {
-          pending = true; left = WAIT_S;
-          bar().classList.add("show");
-          tick(); countdown = setInterval(tick, 1000);
-        }
+        if (remote && mine && remote !== mine) startPending();
       }
     } catch (e) { /* 오프라인 등은 다음에 다시 */ }
     checking = false;
@@ -1228,7 +1247,7 @@ window.closeDevNotice = function () {
 
   function init() {
     mine = currentSig();
-    setTimeout(check, 30000);
+    setTimeout(check, 3000);   // 열자마자 확인 (예전: 30초 뒤)
     setInterval(check, CHECK_MS);
     document.addEventListener("visibilitychange", function () { if (!document.hidden) check(); });
   }
@@ -1271,8 +1290,12 @@ window.closeDevNotice = function () {
     try {
       var key = id + "|" + kstToday(), sKey = "visit_counted_" + key, counted = false;
       try { counted = sessionStorage.getItem(sKey) === "1"; } catch (e) {}
-      var r = (recordedFor === key || counted) ? await c.rpc("visitor_stats") : await c.rpc("record_visit");
-      if (!r.error) { recordedFor = key; try { sessionStorage.setItem(sKey, "1"); } catch (e) {} apply(r.data); }
+      var recording = !(recordedFor === key || counted);
+      var r = recording ? await c.rpc("record_visit") : await c.rpc("visitor_stats");
+      if (!r.error) {
+        recordedFor = key; try { sessionStorage.setItem(sKey, "1"); } catch (e) {} apply(r.data);
+        if (recording && r.data && r.data.prev_visit && window.InactiveWarn) window.InactiveWarn.check(r.data);   // 26·27번 SQL
+      }
     } catch (e) { /* 다음에 다시 */ }
     busy = false;
     if (!subscribed) {
@@ -1285,6 +1308,42 @@ window.closeDevNotice = function () {
   setInterval(function () { var id = me().toLowerCase(); if (id && client() && recordedFor !== id + "|" + kstToday()) run(); }, 3000);
   setInterval(function () { if (!document.hidden && me()) refresh(); }, 300000);
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", run); else run();
+})();
+
+// ===== 미접속 경고: 10일 넘게 접속 기록이 없으면 경고창 · 20일 넘으면 아이디 정지 =====
+// · 판단·정지는 서버가 함 (DB설정/28_미접속_10일경고_20일정지.sql 의 record_visit)
+// · 28번 실행 전이면 서버가 보내준 기준(예전 27번) 그대로 따름
+// · jipar5, junkoo, test, guest1 은 제외 (서버에서도 제외)
+(function () {
+  "use strict";
+  var WARN_DAYS = 10, BLOCK_DAYS = 20, shown = false;
+  function me() { try { return (window.currentUser || (typeof currentUser !== "undefined" ? currentUser : "") || "").trim().toLowerCase(); } catch (e) { return ""; } }
+  function esc(v) { return String(v == null ? "" : v).replace(/[&<>"']/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]; }); }
+  function fmt(d) { return d.getFullYear() + "." + String(d.getMonth() + 1).padStart(2, "0") + "." + String(d.getDate()).padStart(2, "0"); }
+  function check(data) {
+    if (typeof data === "string") data = { prev_visit: data };
+    var id = me(); if (shown || !id || ["test", "guest1", "jipar5", "junkoo"].indexOf(id) !== -1 || !data) return;
+    var prev = new Date(data.prev_visit); if (isNaN(prev)) return;
+    var days = typeof data.gap_days === "number" ? data.gap_days : Math.floor((Date.now() - prev.getTime()) / 86400000);
+    var fromServer = typeof data.warned_now === "boolean";
+    if (fromServer ? !data.warned_now : days < WARN_DAYS) return;
+    shown = true;
+    var blocked = !!data.blocked;
+    var d = document.createElement("div"); d.className = "perm-pw-backdrop active inactive-warn" + (blocked ? " blocked" : "");
+    d.innerHTML = '<div class="perm-pw-box" role="alertdialog" aria-modal="true">' +
+      '<div class="iw-icon"><i class="fa-solid ' + (blocked ? 'fa-ban' : 'fa-triangle-exclamation') + '"></i></div>' +
+      '<div class="iw-title">' + days + '일 동안 접속 기록이 없어요.</div>' +
+      '<div class="iw-body"><b>' + esc(id) + '</b>, 마지막 접속은 <b>' + fmt(prev) + '</b>이었어요.<br>' +
+        (blocked ? '<b class="iw-blocked">' + BLOCK_DAYS + '일 이상 접속하지 않아 이 아이디는 정지되었습니다.</b><br>관리자(jipar5, junkoo)에게 정지 해제를 요청해 주세요.'
+                 : '<span class="iw-count">' + BLOCK_DAYS + '일 동안 접속하지 않으면 아이디가 정지됩니다</span><br>적극적으로 해당 사이트를 사용해 주세요.<br><small>(테스트바이, MFAQ, 입출고 등등)</small>') + '</div>' +
+      '<div class="perm-pw-actions"><button type="button" class="perm-pw-ok iw-ok">' + (blocked ? '확인 (로그아웃)' : '확인했어요') + '</button></div></div>';
+    document.body.appendChild(d);
+    d.querySelector(".iw-ok").addEventListener("click", function () {
+      d.remove();
+      if (blocked && typeof handleLogout === "function") handleLogout();
+    });
+  }
+  window.InactiveWarn = { check: check, WARN_DAYS: WARN_DAYS, BLOCK_DAYS: BLOCK_DAYS };
 })();
 
 // ===== 입출고 저장이 서버에서 거절되면(예: 재고 부족) 화면을 서버 기준으로 바로 되돌림 =====
@@ -1667,4 +1726,63 @@ window.closeDevNotice = function () {
   var tries = 0, t = setInterval(function () { tries++; if (client()) { clearInterval(t); check(); } else if (tries > 30) clearInterval(t); }, 300);
   document.addEventListener("visibilitychange", function () { if (!document.hidden) check(); });
   window.GuestLogin = { check: check };
+})();
+
+// ===== 겨울: 입출고 등록 화면에 눈 내리는 효과 =====
+// · 입출고 등록 탭이 보일 때만 · 화면을 가리거나 누르는 걸 막지 않음(pointer-events:none)
+// · 로그인 화면이 떠 있거나, 탭이 숨겨지거나, '동작 줄이기' 설정이면 멈춤
+(function () {
+  "use strict";
+  var ON = true;                       // false 로 바꾸면 눈 효과 끔
+  var MAX = 46, cv, ctx, flakes = [], raf = 0, w = 0, h = 0, dpr = 1, last = 0;
+  function reduce() { try { return window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches; } catch (e) { return false; } }
+  function active() {
+    var tab = document.getElementById("tab-register");
+    var login = document.querySelector(".login-overlay");
+    var loginShown = login && (login.classList.contains("active") || getComputedStyle(login).display !== "none");
+    return ON && !reduce() && !document.hidden && tab && tab.classList.contains("active") && !loginShown;
+  }
+  function size() {
+    dpr = Math.min(window.devicePixelRatio || 1, 2); w = window.innerWidth; h = window.innerHeight;
+    cv.width = w * dpr; cv.height = h * dpr; cv.style.width = w + "px"; cv.style.height = h + "px";
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  }
+  function mk(top) {
+    var r = Math.random();
+    return { x: Math.random() * w, y: top ? -10 - Math.random() * h * .3 : Math.random() * h,
+      r: 1.2 + r * 2.8, s: 18 + r * 42, drift: (Math.random() - .5) * 14, ph: Math.random() * 6.28, a: .55 + r * .4 };
+  }
+  function frame(t) {
+    raf = 0;
+    if (!active()) { cv.style.display = "none"; flakes = []; return; }
+    cv.style.display = "";
+    var dt = Math.min(.05, (t - (last || t)) / 1000); last = t;
+    if (!flakes.length) for (var k = 0; k < MAX; k++) flakes.push(mk(false));   // 처음부터 화면 전체에
+
+    ctx.clearRect(0, 0, w, h);
+    for (var i = 0; i < flakes.length; i++) {
+      var f = flakes[i];
+      f.ph += dt * 1.2; f.y += f.s * dt; f.x += (Math.sin(f.ph) * 10 + f.drift) * dt;
+      if (f.y > h + 10 || f.x < -20 || f.x > w + 20) { flakes[i] = mk(true); continue; }
+      // 흰 배경에서도 보이게: 연한 하늘색 테두리 + 흰 속
+      ctx.beginPath(); ctx.arc(f.x, f.y, f.r + .9, 0, 6.2832); ctx.fillStyle = "rgba(147,197,253," + (f.a * .55) + ")"; ctx.fill();
+      ctx.beginPath(); ctx.arc(f.x, f.y, f.r, 0, 6.2832); ctx.fillStyle = "rgba(255,255,255," + Math.min(1, f.a + .25) + ")"; ctx.fill();
+    }
+    raf = requestAnimationFrame(frame);
+  }
+  function kick() { if (!raf && cv && active()) { last = 0; raf = requestAnimationFrame(frame); } }
+  function start() {
+    cv = document.createElement("canvas"); cv.id = "winter-snow"; cv.setAttribute("aria-hidden", "true"); cv.style.display = "none";
+    document.body.appendChild(cv); ctx = cv.getContext("2d"); size();
+    window.addEventListener("resize", size);
+    document.addEventListener("visibilitychange", kick);
+    var tab = document.getElementById("tab-register");
+    if (tab) new MutationObserver(kick).observe(tab, { attributes: true, attributeFilter: ["class"] });
+    var login = document.querySelector(".login-overlay");
+    if (login) new MutationObserver(kick).observe(login, { attributes: true, attributeFilter: ["class", "style"] });
+    setInterval(kick, 2000);
+    kick();
+  }
+  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", start); else start();
+  window.WinterSnow = { on: function () { ON = true; kick(); }, off: function () { ON = false; } };
 })();
