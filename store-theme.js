@@ -26,35 +26,44 @@
     var tot = (document.querySelector(".val-visitor-total") || {}).textContent || "-";
     return { io: io, concrete: concrete, visit: v, total: tot };
   }
-  // 자주 접속하는 아이디 순위 (최근 30일 접속 횟수 · 방문 기록 visit_events 기준)
-  var rank = null, rankAt = 0, rankOpen = false;
+  // 순위 박스: [접속] 최근 30일 접속 횟수 (visit_events) · [Test Buy] 최근 30일 완료한 Test Buy 횟수 (test_buy_sessions · 완료한 사람 기준)
+  var rank = null, tbRank = null, rankAt = 0, rankOpen = false, rankMode = "visit";
+  try { if (localStorage.getItem("st_rank_mode") === "tb") rankMode = "tb"; } catch (e) {}
   function client() { try { return typeof supabaseClient !== "undefined" ? supabaseClient : null; } catch (e) { return null; } }
+  function toList(cnt) { return Object.keys(cnt).map(function (k) { return { id: k, n: cnt[k] }; }).sort(function (a, b) { return b.n - a.n || (a.id < b.id ? -1 : 1); }); }
+  async function countPaged(c, table, col, apply, keyFn) {
+    var cnt = {}, from = 0;
+    for (var page = 0; page < 10; page++) {
+      var r = await apply(c.from(table).select(col)).range(from, from + 999);
+      if (r.error) throw r.error;
+      (r.data || []).forEach(function (x) { var k = String((keyFn ? keyFn(x) : x[col]) || "").toLowerCase(); if (k && k !== "test" && k !== "guest1") cnt[k] = (cnt[k] || 0) + 1; });
+      if (!r.data || r.data.length < 1000) break;
+      from += 1000;
+    }
+    return toList(cnt);
+  }
   async function loadRank() {
     var c = client(); if (!c || !me()) return;
-    if (rank && Date.now() - rankAt < 300000) return;
+    if (rank && tbRank && Date.now() - rankAt < 300000) return;
     rankAt = Date.now();
-    try {
-      var since = new Date(Date.now() - 30 * 86400000).toISOString(), cnt = {}, from = 0;
-      for (var page = 0; page < 10; page++) {
-        var r = await c.from("visit_events").select("login_id").gte("visited_at", since).range(from, from + 999);
-        if (r.error) throw r.error;
-        (r.data || []).forEach(function (x) { var k = String(x.login_id || "").toLowerCase(); if (k && k !== "test" && k !== "guest1") cnt[k] = (cnt[k] || 0) + 1; });
-        if (!r.data || r.data.length < 1000) break;
-        from += 1000;
-      }
-      rank = Object.keys(cnt).map(function (k) { return { id: k, n: cnt[k] }; }).sort(function (a, b) { return b.n - a.n || (a.id < b.id ? -1 : 1); });
-    } catch (e) { rank = rank || []; }
+    var since = new Date(Date.now() - 30 * 86400000), sinceIso = since.toISOString();
+    try { rank = await countPaged(c, "visit_events", "login_id", function (q) { return q.gte("visited_at", sinceIso); }); } catch (e) { rank = rank || []; }
+    try { tbRank = await countPaged(c, "test_buy_sessions", "completed_by,created_by", function (q) { return q.eq("status", "done").gte("completed_at", sinceIso); }, function (x) { return x.completed_by || x.created_by; }); } catch (e) { tbRank = tbRank || []; }
     renderHello();
   }
   function rankHtml() {
-    if (!rank || !rank.length) return '<div class="st-rank"><div class="st-rank-title">자주 접속 TOP</div><div class="st-rank-empty">' + (rank ? '기록 없음' : '불러오는 중…') + '</div></div>';
-    var list = rank.slice(0, rankOpen ? 10 : 3), mine = me().toLowerCase();
+    var tb = rankMode === "tb", data = tb ? tbRank : rank, unit = "회";
+    var tabs = '<div class="st-rank-tabs"><button type="button" class="st-rank-tab' + (tb ? '' : ' on') + '" data-rank="visit">접속</button>' +
+               '<button type="button" class="st-rank-tab' + (tb ? ' on' : '') + '" data-rank="tb">Test Buy</button></div>';
+    var head = tabs + '<div class="st-rank-title">' + (tb ? 'Test Buy TOP' : '자주 접속 TOP') + '<small>30일</small></div>';
+    if (!data || !data.length) return '<div class="st-rank" id="st-rank">' + head + '<div class="st-rank-empty">' + (data ? (tb ? '아직 Test Buy 기록 없음' : '기록 없음') : '불러오는 중…') + '</div></div>';
+    var list = data.slice(0, rankOpen ? 10 : 3), mine = me().toLowerCase();
     var medal = ["🥇", "🥈", "🥉"];
-    return '<div class="st-rank" id="st-rank"><div class="st-rank-title">자주 접속 TOP<small>30일</small></div>' +
+    return '<div class="st-rank' + (tb ? ' tb' : '') + '" id="st-rank">' + head +
       list.map(function (x, i) {
-        return '<div class="st-rank-row' + (x.id === mine ? ' me' : '') + '"><span class="st-rank-no">' + (medal[i] || (i + 1)) + '</span><span class="st-rank-nm">' + esc(nameOf(x.id)) + '</span><b>' + x.n + '</b></div>';
+        return '<div class="st-rank-row' + (x.id === mine ? ' me' : '') + '"><span class="st-rank-no">' + (medal[i] || (i + 1)) + '</span><span class="st-rank-nm">' + esc(nameOf(x.id)) + '</span><b data-u="' + unit + '">' + x.n + '</b></div>';
       }).join("") +
-      (rank.length > 3 ? '<button type="button" class="st-rank-more" id="st-rank-more">' + (rankOpen ? '접기' : 'TOP 10 보기') + '</button>' : '') + '</div>';
+      (data.length > 3 ? '<button type="button" class="st-rank-more" id="st-rank-more">' + (rankOpen ? '접기' : 'TOP 10 보기') + '</button>' : '') + '</div>';
   }
 
   // ---------- 콘크리트 재고: 창고에 재고가 있는데 최근 7일 동안 입고·출고가 한 번도 없는 아티클 ----------
@@ -139,6 +148,8 @@
     renderHello();
     document.addEventListener("click", function (e) {
       if (e.target.closest("#st-rank-more")) { rankOpen = !rankOpen; renderHello(); }
+      var rt = e.target.closest(".st-rank-tab");
+      if (rt) { rankMode = rt.getAttribute("data-rank") === "tb" ? "tb" : "visit"; rankOpen = false; try { localStorage.setItem("st_rank_mode", rankMode); } catch (x) {} renderHello(); }
       if (e.target.closest("#st-concrete-btn")) openConcrete();
     });
     var rt = 0, rtimer = setInterval(function () { rt++; if (me() && client()) { clearInterval(rtimer); loadRank(); } else if (rt > 60) clearInterval(rtimer); }, 1000);

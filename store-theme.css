@@ -169,7 +169,7 @@ body { -webkit-font-smoothing: antialiased; }
 .st-rank-no { width: 18px; text-align: center; flex-shrink: 0; font-size: 12px; font-weight: 800; }
 .st-rank-nm { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 700; }
 .st-rank-row b { font-variant-numeric: tabular-nums; font-weight: 800; font-size: 12px; }
-.st-rank-row b::after { content: "회"; font-size: 10px; font-weight: 600; opacity: .8; margin-left: 1px; }
+.st-rank-row b::after { content: attr(data-u); font-size: 10px; font-weight: 600; opacity: .8; margin-left: 1px; }
 .st-rank-empty { font-size: 11.5px; color: rgba(255,255,255,.75); padding: 4px 0; }
 .st-rank-more { width: 100%; margin-top: 4px; height: 22px; border: 0; border-radius: 999px; background: rgba(255,255,255,.18); color: #fff; font-size: 10.5px; font-weight: 800; cursor: pointer; }
 .st-hello h3 { font-size: 18px !important; line-height: 1.3; }
@@ -222,3 +222,8 @@ body { -webkit-font-smoothing: antialiased; }
 @media (max-width: 340px) {
   .app-header .logo-icon { display: none !important; }
 }
+
+/* 순위 박스 탭: 접속 / Test Buy (2026-11-30) */
+.st-rank-tabs { display: flex; gap: 3px; background: rgba(0,0,0,.18); border-radius: 999px; padding: 2px; margin-bottom: 6px; }
+.st-rank-tab { flex: 1; height: 20px; border: 0; border-radius: 999px; background: transparent; color: rgba(255,255,255,.8); font-size: 10.5px; font-weight: 800; cursor: pointer; padding: 0; white-space: nowrap; }
+.st-rank-tab.on { background: var(--st-yellow); color: var(--st-ink); }
