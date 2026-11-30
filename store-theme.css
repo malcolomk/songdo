@@ -192,3 +192,33 @@ body { -webkit-font-smoothing: antialiased; }
 .st-cc-right b { display: block; font-size: 17px; font-weight: 900; color: var(--st-ink); }
 .st-cc-right b small { font-size: 10.5px; font-weight: 600; color: var(--st-muted); margin-left: 1px; }
 .st-cc-days { display: inline-block; margin-top: 2px; font-size: 10.5px; font-weight: 800; background: var(--st-ink); color: #fff; border-radius: 4px; padding: 1px 6px; }
+#sales-ticker { display: none !important; }   /* 판매 TOP 배너 끔 (2026-11-30) */
+
+/* ===== 모바일 상단 제목 잘림 방지 (2026-11-30) ===== */
+.app-header .header-content { display: flex !important; align-items: center !important; gap: 8px !important; flex-wrap: nowrap !important; }
+.app-header .logo-area { flex: 1 1 auto !important; min-width: 0 !important; }
+.app-header .logo-area > div { min-width: 0; }
+.app-header .logo-icon { flex-shrink: 0; }
+.app-header .app-title { white-space: nowrap !important; }
+.app-header .header-actions { flex-shrink: 0 !important; }
+@media (max-width: 480px) {
+  .app-header { padding-left: 10px !important; padding-right: 10px !important; }
+  /* 두 줄: 세일즈 창고 / 입출고 */
+  .app-header .app-title { flex-direction: column !important; align-items: flex-start !important; gap: 0 !important; font-size: 15px !important; line-height: 1.15 !important; }
+  .app-header .title-long { display: block !important; font-size: 11px !important; font-weight: 700 !important; color: rgba(255,255,255,.8) !important; letter-spacing: 0; }
+  .app-header .app-title > span[style*="font-size:12px"] { display: none !important; }
+  .app-header .logo-area { gap: 7px !important; }
+  .app-header .header-actions { gap: 5px !important; }
+  #btn-global-refresh, #btn-manual-guide, #btn-notification-bell { width: 32px !important; min-width: 32px !important; height: 32px !important; }
+  #btn-global-refresh i, #btn-manual-guide i, #btn-notification-bell i { font-size: 13.5px !important; }
+  #user-profile-badge { height: 32px !important; padding: 0 4px 0 9px !important; gap: 4px !important; }
+  #user-profile-badge .btn-logout { min-width: 24px !important; min-height: 24px !important; padding: 0 !important; }
+}
+@media (max-width: 374px) {
+  .app-header .header-actions { gap: 4px !important; }
+  #btn-global-refresh, #btn-manual-guide, #btn-notification-bell { width: 30px !important; min-width: 30px !important; height: 30px !important; }
+  #current-user-name { font-size: 12px !important; max-width: 52px !important; }
+}
+@media (max-width: 340px) {
+  .app-header .logo-icon { display: none !important; }
+}

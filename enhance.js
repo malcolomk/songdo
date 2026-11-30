@@ -1592,7 +1592,9 @@ window.closeDevNotice = function () {
       }
     } finally { preloading = false; }
   }
+  var ENABLED = false;   // 2026-11-30 상단 판매 TOP 배너 끔 (다시 켜려면 true)
   async function refresh() {
+    if (!ENABLED) { var old = document.getElementById("sales-ticker"); if (old) old.remove(); return; }
     if (!me()) return;
     var r = await loadRank(); if (!r) return;
     var map; try { map = typeof buildStockMap === "function" ? buildStockMap() : null; } catch (e) { map = null; }
