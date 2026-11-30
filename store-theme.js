@@ -126,6 +126,38 @@
     } catch (e) {}
   }
 
+  // 겨울 눈사람 (11~2월) · 인사말과 순위 박스 사이
+  function snowmanHtml() {
+    var m = new Date().getMonth(); if (m > 1 && m < 10) return "";
+    return '<div class="st-snowman" aria-hidden="true">' +
+      '<div class="st-sm-bubble">성희,선미<br>보고 싶따 ㅜㅜ</div>' +
+      '<i class="st-sf f1"></i><i class="st-sf f2"></i><i class="st-sf f3"></i><i class="st-sf f4"></i><i class="st-sf f5"></i>' +
+      '<svg viewBox="0 0 80 100" class="st-sm-body">' +
+        '<ellipse cx="40" cy="95" rx="26" ry="4" fill="rgba(0,0,0,.18)"/>' +
+        '<g class="st-sm-sway">' +
+          '<line class="st-sm-arm-l" x1="22" y1="58" x2="5" y2="48" stroke="#7a4a21" stroke-width="2.6" stroke-linecap="round"/>' +
+          '<line x1="9" y1="50" x2="4" y2="54" stroke="#7a4a21" stroke-width="2" stroke-linecap="round"/>' +
+          '<g class="st-sm-wave"><line x1="58" y1="58" x2="75" y2="44" stroke="#7a4a21" stroke-width="2.6" stroke-linecap="round"/>' +
+          '<line x1="71" y1="47" x2="76" y2="51" stroke="#7a4a21" stroke-width="2" stroke-linecap="round"/></g>' +
+          '<circle cx="40" cy="75" r="20" fill="#fff"/><circle cx="40" cy="75" r="20" fill="url(#stSmShade)"/>' +
+          '<circle cx="40" cy="47" r="15" fill="#fff"/><circle cx="40" cy="47" r="15" fill="url(#stSmShade)"/>' +
+          '<circle cx="40" cy="68" r="2" fill="#1f2937"/><circle cx="40" cy="77" r="2" fill="#1f2937"/><circle cx="40" cy="86" r="2" fill="#1f2937"/>' +
+          '<path d="M25 52 Q40 60 55 52 L55 57 Q40 65 25 57 Z" fill="#e11d48"/>' +
+          '<path class="st-sm-scarf" d="M47 56 L52 72 L45 72 L42 58 Z" fill="#be123c"/>' +
+          '<g class="st-sm-head">' +
+            '<circle cx="34" cy="43" r="1.9" fill="#1f2937"/><circle cx="46" cy="43" r="1.9" fill="#1f2937"/>' +
+            '<path d="M40 46 L52 49 L40 50 Z" fill="#f97316"/>' +
+            '<path d="M34 51 Q40 54 46 51" stroke="#1f2937" stroke-width="1.3" fill="none" stroke-linecap="round"/>' +
+            '<circle cx="31" cy="49" r="2.4" fill="#fda4af" opacity=".7"/><circle cx="49" cy="49" r="2.4" fill="#fda4af" opacity=".7"/>' +
+            '<rect x="27" y="31" width="26" height="4" rx="1.5" fill="#1f2937"/>' +
+            '<rect x="31" y="15" width="18" height="17" rx="2" fill="#1f2937"/>' +
+            '<rect x="31" y="27" width="18" height="3.5" fill="#e11d48"/>' +
+          '</g>' +
+        '</g>' +
+        '<defs><radialGradient id="stSmShade" cx="35%" cy="30%" r="75%"><stop offset="60%" stop-color="#fff" stop-opacity="0"/><stop offset="100%" stop-color="#93c5fd" stop-opacity=".55"/></radialGradient></defs>' +
+      '</svg></div>';
+  }
+
   function renderHello() {
     var menu = document.getElementById("tab-menu"); if (!menu || !me()) return;
     var box = document.getElementById("st-hello");
@@ -134,13 +166,14 @@
       var inner = menu.firstElementChild || menu; inner.insertBefore(box, inner.firstChild);
     }
     var d = new Date(), w = "일월화수목금토"[d.getDay()], s = stats();
-    box.innerHTML = '<div class="st-hello-top"><div class="st-hello-text"><h3>' + greet() + ',<br><span class="st-hello-name">' + esc(nameOf(me())) + '님</span></h3>' +
+    var html = '<div class="st-hello-top">' + snowmanHtml() + '<div class="st-hello-text"><h3>' + greet() + ',<br><span class="st-hello-name">' + esc(nameOf(me())) + '님</span></h3>' +
       '<p>' + (d.getMonth() + 1) + '월 ' + d.getDate() + '일 ' + w + '요일 · 송도 스토어</p><p>누적 방문 ' + esc(s.total) + '명</p></div>' + rankHtml() + '</div>' +
       '<div class="st-hello-stats">' +
         '<div><b>' + s.io + '</b><small>오늘 입출고</small></div>' +
         '<button type="button" class="st-stat-btn' + (s.concrete ? ' hot' : '') + '" id="st-concrete-btn"><b>' + s.concrete + '</b><small>콘크리트 재고 ›</small></button>' +
         '<div><b>' + esc(s.visit) + '</b><small>오늘 방문</small></div>' +
       '</div>';
+    if (box._html !== html) { box._html = html; box.innerHTML = html; }   // 내용이 같으면 다시 그리지 않음 (눈사람 움직임 끊기지 않게)
   }
 
   function start() {
