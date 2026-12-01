@@ -1640,7 +1640,7 @@ window.closeDevNotice = function () {
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", start); else start();
 })();
 
-// ===== MFAQ: 들어갈 때마다 최근 순으로 먼저 보기 =====
+// ===== MFAQ: 들어갈 때마다 많이 물어본 순으로 먼저 보기 (2026-12-01 변경: 최근 순 → 많이 물어본 순) =====
 (function () {
   "use strict";
   function start() {
@@ -1648,7 +1648,7 @@ window.closeDevNotice = function () {
     var was = tab.classList.contains("active");
     new MutationObserver(function () {
       var now = tab.classList.contains("active");
-      if (now && !was && typeof window.setMfaqSort === "function" && window.mfaqSortMode !== "recent") window.setMfaqSort("recent");
+      if (now && !was && typeof window.setMfaqSort === "function" && window.mfaqSortMode !== "count") window.setMfaqSort("count");
       was = now;
     }).observe(tab, { attributes: true, attributeFilter: ["class"] });
   }

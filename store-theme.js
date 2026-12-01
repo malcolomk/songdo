@@ -26,9 +26,28 @@
     var tot = (document.querySelector(".val-visitor-total") || {}).textContent || "-";
     return { io: io, concrete: concrete, visit: v, total: tot };
   }
-  // 순위 박스: [접속] 최근 30일 접속 횟수 (visit_events) · [Test Buy] 최근 30일 완료한 Test Buy 횟수 (test_buy_sessions · 완료한 사람 기준)
-  var rank = null, tbRank = null, rankAt = 0, rankOpen = false, rankMode = "visit";
-  try { if (localStorage.getItem("st_rank_mode") === "tb") rankMode = "tb"; } catch (e) {}
+  // 순위 박스 (매월 1일 리셋 · 한국 시간)
+  //  [입출고]   이번 달 입고·출고 등록 건수 (historyLogs · 등록한 사람 기준)
+  //  [Test Buy] 이번 달 완료한 Test Buy 횟수 (test_buy_sessions · 완료한 사람 기준)
+  //  [MFAQ]     이번 달 MFAQ 등록 건수 (mfaq_events · 새 질문 등록 + 이미 있던 질문 +1 모두 포함)
+  var tbRank = null, mfRank = null, rankAt = 0, rankOpen = false, rankMode = "io";
+  try { var sm = localStorage.getItem("st_rank_mode"); if (sm === "tb" || sm === "mfaq") rankMode = sm; } catch (e) {}
+  var ioCache = null, ioKey = "";
+  function ioRank() {
+    var logs = (typeof historyLogs !== "undefined" && Array.isArray(historyLogs)) ? historyLogs : [];
+    var m0 = monthStartDay(), key = logs.length + "|" + m0 + "|" + (logs[0] && (logs[0].id || logs[0].date) || "");
+    if (ioCache && ioKey === key) return ioCache;
+    if (!logs.length) return null;
+    var cnt = {};
+    logs.forEach(function (l) {
+      if (l.type !== "입고" && l.type !== "출고") return;
+      var d = String(l.date || "").slice(0, 10); if (d < m0) return;
+      var k = String(l.user || "").trim().toLowerCase(); if (!k || k === "test" || k === "guest1" || k === "system" || k === "-") return;
+      cnt[k] = (cnt[k] || 0) + 1;
+    });
+    ioKey = key; ioCache = toList(cnt);
+    return ioCache;
+  }
   function client() { try { return typeof supabaseClient !== "undefined" ? supabaseClient : null; } catch (e) { return null; } }
   function toList(cnt) { return Object.keys(cnt).map(function (k) { return { id: k, n: cnt[k] }; }).sort(function (a, b) { return b.n - a.n || (a.id < b.id ? -1 : 1); }); }
   async function countPaged(c, table, col, apply, keyFn) {
@@ -36,30 +55,56 @@
     for (var page = 0; page < 10; page++) {
       var r = await apply(c.from(table).select(col)).range(from, from + 999);
       if (r.error) throw r.error;
-      (r.data || []).forEach(function (x) { var k = String((keyFn ? keyFn(x) : x[col]) || "").toLowerCase(); if (k && k !== "test" && k !== "guest1") cnt[k] = (cnt[k] || 0) + 1; });
+      (r.data || []).forEach(function (x) { var k = String((keyFn ? keyFn(x) : x[col]) || "").toLowerCase(); if (k && k !== "test" && k !== "guest1" && k !== "system" && k !== "-") cnt[k] = (cnt[k] || 0) + 1; });
       if (!r.data || r.data.length < 1000) break;
       from += 1000;
     }
     return toList(cnt);
   }
-  async function loadRank() {
+  function kstNow() { return new Date(Date.now() + 9 * 3600000); }
+  function monthStartIso() { var k = kstNow(); return new Date(Date.UTC(k.getUTCFullYear(), k.getUTCMonth(), 1) - 9 * 3600000).toISOString(); }
+  function monthStartDay() { var k = kstNow(); return k.getUTCFullYear() + "-" + String(k.getUTCMonth() + 1).padStart(2, "0") + "-01"; }
+  // 관리자(앱의 관리자 아이디)만 전체 순위를 봄
+  function isRankAdmin() {
+    try { if (window.isAdminUser === true) return true; } catch (e) {}
+    try { var u = me().toLowerCase(); return typeof ADMIN_USERS !== "undefined" && ADMIN_USERS.some(function (x) { return String(x).toLowerCase() === u; }); } catch (e) { return false; }
+  }
+  var rankMonth = "";
+  async function loadRank(force) {
+    var curM = monthStartIso(); if (rankMonth && rankMonth !== curM) { rankAt = 0; tbRank = null; mfRank = null; } rankMonth = curM;
     var c = client(); if (!c || !me()) return;
-    if (rank && tbRank && Date.now() - rankAt < 300000) return;
+    if (!force && tbRank && mfRank && Date.now() - rankAt < 300000) return;
     rankAt = Date.now();
-    var since = new Date(Date.now() - 30 * 86400000), sinceIso = since.toISOString();
-    try { rank = await countPaged(c, "visit_events", "login_id", function (q) { return q.gte("visited_at", sinceIso); }); } catch (e) { rank = rank || []; }
-    try { tbRank = await countPaged(c, "test_buy_sessions", "completed_by,created_by", function (q) { return q.eq("status", "done").gte("completed_at", sinceIso); }, function (x) { return x.completed_by || x.created_by; }); } catch (e) { tbRank = tbRank || []; }
+    try { tbRank = await countPaged(c, "test_buy_sessions", "completed_by,created_by", function (q) { return q.eq("status", "done").gte("completed_at", curM); }, function (x) { return x.completed_by || x.created_by; }); } catch (e) { tbRank = tbRank || []; }
+    try { mfRank = await countPaged(c, "mfaq_events", "user", function (q) { return q.gte("event_date", monthStartDay()); }); } catch (e) { mfRank = mfRank || []; }
     renderHello();
   }
   function rankHtml() {
-    var tb = rankMode === "tb", data = tb ? tbRank : rank, unit = "회";
-    var tabs = '<div class="st-rank-tabs"><button type="button" class="st-rank-tab' + (tb ? '' : ' on') + '" data-rank="visit">접속</button>' +
-               '<button type="button" class="st-rank-tab' + (tb ? ' on' : '') + '" data-rank="tb">Test Buy</button></div>';
-    var head = tabs + '<div class="st-rank-title">' + (tb ? 'Test Buy TOP' : '자주 접속 TOP') + '<small>30일</small></div>';
-    if (!data || !data.length) return '<div class="st-rank" id="st-rank">' + head + '<div class="st-rank-empty">' + (data ? (tb ? '아직 Test Buy 기록 없음' : '기록 없음') : '불러오는 중…') + '</div></div>';
-    var list = data.slice(0, rankOpen ? 10 : 3), mine = me().toLowerCase();
-    var medal = ["🥇", "🥈", "🥉"];
-    return '<div class="st-rank' + (tb ? ' tb' : '') + '" id="st-rank">' + head +
+    var mode = rankMode, mf = mode === "mfaq";
+    var data = mode === "io" ? ioRank() : mf ? mfRank : tbRank, unit = mode === "tb" ? "회" : "건";
+    function tab(k, label) { return '<button type="button" class="st-rank-tab' + (mode === k ? ' on' : '') + '" data-rank="' + k + '">' + label + '</button>'; }
+    var tabs = '<div class="st-rank-tabs">' + tab("io", "입출고") + tab("tb", "Test Buy") + tab("mfaq", "MFAQ") + '</div>';
+    var head = tabs + '<div class="st-rank-title">' + (mode === "io" ? '입출고 TOP' : mf ? 'MFAQ TOP' : 'Test Buy TOP') + '<small>' + (kstNow().getUTCMonth() + 1) + '월</small></div>';
+    if (!data || !data.length) return '<div class="st-rank" id="st-rank">' + head + '<div class="st-rank-empty">' + (data ? '이번 달 ' + (mode === "io" ? '입출고' : mf ? 'MFAQ' : 'Test Buy') + ' 기록 없음' : '불러오는 중…') + '</div></div>';
+    var mine = me().toLowerCase(), medal = ["🥇", "🥈", "🥉"];
+    if (!isRankAdmin()) {
+      // 일반 사용자: 1등만 보이고, [내 순위 보기]를 누르면 내 순위만 보여 줌 (다른 사람 순위는 안 보임)
+      var top = data[0], myIdx = -1;
+      for (var i = 0; i < data.length; i++) if (data[i].id === mine) { myIdx = i; break; }
+      var myRow = '';
+      if (rankOpen) {
+        myRow = myIdx === 0 ? '<div class="st-rank-mine">내가 1등이에요! 🎉</div>'
+          : myIdx > 0 ? '<div class="st-rank-mine"><span>내 순위</span><b class="st-rank-mine-no">' + (myIdx + 1) + '위</b><b class="st-rank-mine-n" data-u="' + unit + '">' + data[myIdx].n + '</b></div>' +
+                        '<div class="st-rank-gap">1등까지 ' + (top.n - data[myIdx].n) + unit + '</div>'
+          : '<div class="st-rank-mine none">이번 달 기록이 아직 없어요</div>';
+      }
+      return '<div class="st-rank ' + rankMode + ' locked" id="st-rank">' + head +
+        '<div class="st-rank-row' + (top.id === mine ? ' me' : '') + '"><span class="st-rank-no">🥇</span><span class="st-rank-nm">' + esc(nameOf(top.id)) + '</span><b data-u="' + unit + '">' + top.n + '</b></div>' +
+        myRow +
+        '<button type="button" class="st-rank-more" id="st-rank-more">' + (rankOpen ? '접기' : '내 순위 보기') + '</button></div>';
+    }
+    var list = data.slice(0, rankOpen ? 10 : 3);
+    return '<div class="st-rank ' + rankMode + '" id="st-rank">' + head +
       list.map(function (x, i) {
         return '<div class="st-rank-row' + (x.id === mine ? ' me' : '') + '"><span class="st-rank-no">' + (medal[i] || (i + 1)) + '</span><span class="st-rank-nm">' + esc(nameOf(x.id)) + '</span><b data-u="' + unit + '">' + x.n + '</b></div>';
       }).join("") +
@@ -182,7 +227,7 @@
     document.addEventListener("click", function (e) {
       if (e.target.closest("#st-rank-more")) { rankOpen = !rankOpen; renderHello(); }
       var rt = e.target.closest(".st-rank-tab");
-      if (rt) { rankMode = rt.getAttribute("data-rank") === "tb" ? "tb" : "visit"; rankOpen = false; try { localStorage.setItem("st_rank_mode", rankMode); } catch (x) {} renderHello(); }
+      if (rt) { var rk = rt.getAttribute("data-rank"); rankMode = (rk === "tb" || rk === "mfaq") ? rk : "io"; rankOpen = false; try { localStorage.setItem("st_rank_mode", rankMode); } catch (x) {} renderHello(); }
       if (e.target.closest("#st-concrete-btn")) openConcrete();
     });
     var rt = 0, rtimer = setInterval(function () { rt++; if (me() && client()) { clearInterval(rtimer); loadRank(); } else if (rt > 60) clearInterval(rtimer); }, 1000);

@@ -230,7 +230,7 @@ body { -webkit-font-smoothing: antialiased; }
 
 /* ===== 홈 상단 눈사람 (겨울) 2026-11-30 ===== */
 .st-hello-top { position: relative; }
-.st-snowman { position: absolute; right: 150px; bottom: -4px; width: 58px; height: 72px; pointer-events: none; z-index: 0; }
+.st-snowman { position: absolute; right: 166px; bottom: -4px; width: 58px; height: 72px; pointer-events: none; z-index: 0; }
 .st-hello-text, .st-rank { position: relative; z-index: 1; }
 .st-sm-body { width: 100%; height: 100%; overflow: visible; }
 .st-sm-sway { transform-origin: 40px 95px; animation: stSmSway 3.2s ease-in-out infinite; }
@@ -259,7 +259,23 @@ body { -webkit-font-smoothing: antialiased; }
 @media (prefers-reduced-motion: reduce) { .st-sm-bubble { animation: none !important; } }
 /* 좁은 화면: 말풍선을 눈사람 왼쪽에 (위에 두면 날짜 글자를 가림) */
 @media (max-width: 439px) {
-  .st-sm-bubble { left: auto; right: 100%; bottom: 34px; margin: 0 4px 0 0; transform: none; animation-name: stSmBubbleL; }
+  .st-sm-bubble { left: auto; right: 100%; bottom: 16px; margin: 0 4px 0 0; transform: none; animation-name: stSmBubbleL; }
   .st-sm-bubble::after { left: 100%; top: 50%; margin: -5px 0 0; border-top-color: transparent; border-left-color: #fff; }
   @keyframes stSmBubbleL { 0%,100% { transform: translateY(0); } 50% { transform: translateY(-3px); } }
 }
+/* 3개 탭 (입출고 / Test Buy / MFAQ) */
+.st-rank { width: 152px; min-height: 158px; box-sizing: border-box; }
+.st-rank-tabs { gap: 1px; }
+.st-rank-tabs .st-rank-tab { flex: 1 1 auto; font-size: 9.5px; letter-spacing: -.5px; padding: 0 3px; }
+.st-hello-top { min-height: 158px; }
+@media (max-width: 389px) { .st-hello p { font-size: 12px; letter-spacing: -.3px; } }   /* 순위가 적어도 높이 유지 → 눈사람 말풍선이 글자를 가리지 않게 */
+
+/* 일반 사용자: 1등 + 내 순위 */
+.st-rank-mine { display: flex; align-items: baseline; gap: 6px; margin-top: 6px; padding: 6px 8px; border-radius: 6px; background: rgba(255,219,0,.16); color: #fff; font-size: 11.5px; font-weight: 700; }
+.st-rank-mine span { flex: 1; opacity: .85; }
+.st-rank-mine-no { color: var(--st-yellow); font-size: 15px; font-weight: 900; }
+.st-rank-mine-n { font-size: 12px; font-weight: 800; }
+.st-rank-mine-n::after { content: attr(data-u); font-size: 10px; font-weight: 600; opacity: .8; margin-left: 1px; }
+.st-rank-mine.none { justify-content: center; font-size: 11px; opacity: .85; }
+.st-rank-gap { margin-top: 3px; text-align: right; font-size: 10.5px; font-weight: 700; color: rgba(255,255,255,.75); }
+.st-rank.locked .st-rank-more { margin-top: 8px; }
