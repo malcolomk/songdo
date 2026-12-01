@@ -279,3 +279,74 @@ body { -webkit-font-smoothing: antialiased; }
 .st-rank-mine.none { justify-content: center; font-size: 11px; opacity: .85; }
 .st-rank-gap { margin-top: 3px; text-align: right; font-size: 10.5px; font-weight: 700; color: rgba(255,255,255,.75); }
 .st-rank.locked .st-rank-more { margin-top: 8px; }
+
+/* ===== 킹받는 눈사람 (2026-12-01) ===== */
+.st-snowman.kb .st-sm-dance { transform-origin: 40px 95px; animation: kbDance 1.4s ease-in-out infinite; }
+.st-snowman.kb .st-sm-hip { transform-origin: 40px 90px; animation: kbHip .7s ease-in-out infinite; }
+.st-snowman.kb .st-sm-head { transform-origin: 40px 58px; animation: kbHead 1.4s ease-in-out infinite; }
+.st-snowman.kb .st-sm-arm-l { transform-origin: 22px 62px; animation: kbArmL .7s ease-in-out infinite; }
+.st-snowman.kb .st-sm-arm-r { transform-origin: 58px 62px; animation: kbArmR .7s ease-in-out infinite; }
+.st-snowman.kb .st-sm-brow-l { animation: kbBrowL 1.4s ease-in-out infinite; }
+.st-snowman.kb .st-sm-brow-r { animation: kbBrowR .35s ease-in-out infinite alternate; }
+.st-snowman.kb .st-sm-tongue { transform-origin: 42px 55px; animation: kbTongue 1.4s ease-in-out infinite; }
+.st-snowman.kb .st-sm-hat { transform-origin: 40px 30px; animation: kbHat 4.2s ease-in-out infinite; }
+.st-snowman.kb .st-sm-glasses { animation: kbGlass 4.2s ease-in-out infinite; }
+.st-snowman.kb .st-sm-shine { animation: kbShine 2.8s ease-in-out infinite; }
+.st-snowman.kb .st-sm-shadow { transform-origin: 40px 95px; animation: kbShadow .7s ease-in-out infinite; }
+@keyframes kbDance { 0%,100% { transform: translateX(-3px) rotate(-7deg); } 50% { transform: translateX(3px) rotate(7deg); } }
+@keyframes kbHip { 0%,100% { transform: translateX(-2.5px) scaleY(1); } 50% { transform: translateX(2.5px) scaleY(.94); } }
+@keyframes kbHead { 0%,100% { transform: rotate(10deg) translateY(0); } 25% { transform: rotate(0) translateY(-3px); } 50% { transform: rotate(-10deg) translateY(0); } 75% { transform: rotate(0) translateY(-3px); } }
+@keyframes kbArmL { 0%,100% { transform: rotate(0); } 50% { transform: rotate(35deg); } }
+@keyframes kbArmR { 0%,100% { transform: rotate(-35deg); } 50% { transform: rotate(0); } }
+@keyframes kbBrowL { 0%,100% { transform: translateY(0); } 50% { transform: translateY(1px); } }
+@keyframes kbBrowR { from { transform: translateY(0); } to { transform: translateY(-2.5px); } }
+@keyframes kbTongue { 0%,40%,100% { transform: scaleY(.2); } 55%,85% { transform: scaleY(1.3); } }
+@keyframes kbHat { 0%,70%,100% { transform: translateY(0) rotate(0); } 78% { transform: translateY(-12px) rotate(-25deg); } 86% { transform: translateY(-14px) rotate(15deg); } 93% { transform: translateY(0) rotate(0); } }
+@keyframes kbGlass { 0%,70%,100% { transform: translateY(0); } 78%,88% { transform: translateY(2.5px); } }
+@keyframes kbShine { 0%,60% { transform: translateX(0) skewX(-20deg); } 100% { transform: translateX(42px) skewX(-20deg); } }
+@keyframes kbShadow { 0%,100% { transform: scaleX(1); } 50% { transform: scaleX(.85); } }
+.st-spark { position: absolute; font-style: normal; color: var(--st-yellow, #ffdb00); font-size: 11px; line-height: 1; text-shadow: 0 0 6px rgba(255,219,0,.9); opacity: 0; animation: kbSpark 1.8s ease-in-out infinite; pointer-events: none; }
+.st-spark.s1 { left: -6px; top: 14px; animation-delay: 0s; }
+.st-spark.s2 { right: -8px; top: 4px; font-size: 13px; animation-delay: .6s; }
+.st-spark.s3 { right: -4px; top: 44px; font-size: 9px; animation-delay: 1.2s; }
+@keyframes kbSpark { 0%,100% { opacity: 0; transform: scale(.3) rotate(0); } 50% { opacity: 1; transform: scale(1.15) rotate(90deg); } }
+@media (prefers-reduced-motion: reduce) { .st-snowman.kb *, .st-spark { animation: none !important; } }
+
+/* ===== 슬픈데 킹받는 눈사람 (2026-12-01) ===== */
+.st-snowman.sd .st-sm-sob { transform-origin: 40px 95px; animation: sdSway 3.6s ease-in-out infinite; }
+.st-snowman.sd .st-sm-head { transform-origin: 40px 60px; animation: sdSob 3.6s ease-in-out infinite; }
+.st-snowman.sd .st-sm-hat { transform-origin: 40px 30px; transform: rotate(-14deg) translate(-2px, 1px); }
+.st-snowman.sd .st-sm-arm-r { transform-origin: 57px 62px; animation: sdWipe 3.6s ease-in-out infinite; }
+.st-snowman.sd .st-sm-arm-l { transform-origin: 22px 64px; animation: sdDroop 3.6s ease-in-out infinite; }
+.st-snowman.sd .st-sm-tear { animation: sdTear .45s linear infinite; }
+.st-snowman.sd .st-sm-snot { transform-origin: 38px 50.5px; transform-box: view-box; animation: sdSnot 3.6s ease-in infinite; }
+.st-snowman.sd .st-sm-mouth { transform-origin: 40px 55px; transform-box: view-box; animation: sdLip .18s ease-in-out infinite alternate; }
+.st-snowman.sd .st-sm-puddle { transform-origin: 40px 95px; transform-box: view-box; animation: sdPuddle 3.6s ease-in-out infinite; }
+@keyframes sdSway { 0%,100% { transform: rotate(-3deg); } 50% { transform: rotate(3deg); } }
+@keyframes sdSob { 0%,30%,100% { transform: translateY(0) rotate(0); } 34% { transform: translateY(-2px) rotate(-2deg); } 38% { transform: translateY(0) rotate(1deg); } 42% { transform: translateY(-2px) rotate(-2deg); } 46% { transform: translateY(0) rotate(0); } 70% { transform: translateY(1.5px) rotate(4deg); } }
+@keyframes sdWipe { 0%,55%,100% { transform: rotate(0); } 62% { transform: rotate(-22deg); } 68% { transform: rotate(-8deg); } 74% { transform: rotate(-22deg); } 80% { transform: rotate(0); } }
+@keyframes sdDroop { 0%,100% { transform: rotate(0); } 50% { transform: rotate(-6deg); } }
+@keyframes sdTear { from { stroke-dashoffset: 6; } to { stroke-dashoffset: 0; } }
+@keyframes sdSnot { 0% { transform: scale(.2); opacity: .9; } 85% { transform: scale(1.9); opacity: .9; } 88% { transform: scale(2.3); opacity: 0; } 100% { transform: scale(.2); opacity: 0; } }
+@keyframes sdLip { from { transform: translateY(0) scaleX(1); } to { transform: translateY(.6px) scaleX(.96); } }
+@keyframes sdPuddle { 0%,100% { transform: scaleX(.9); } 50% { transform: scaleX(1.25); } }
+/* 머리 위 먹구름 */
+.st-sm-cloud { position: absolute; left: 50%; top: -26px; width: 40px; height: 16px; margin-left: -20px; animation: sdCloud 3.6s ease-in-out infinite; }
+.st-sm-cloud span { position: absolute; inset: 0; background: #64748b; border-radius: 10px; box-shadow: 8px -6px 0 -1px #64748b, -6px -4px 0 -3px #64748b, 18px -3px 0 -4px #64748b; }
+.st-sm-cloud i { position: absolute; top: 16px; width: 1.6px; height: 6px; border-radius: 2px; background: #7dd3fc; animation: sdRain .7s linear infinite; opacity: 0; }
+.st-sm-cloud i.r1 { left: 9px; } .st-sm-cloud i.r2 { left: 19px; animation-delay: .25s; } .st-sm-cloud i.r3 { left: 29px; animation-delay: .5s; }
+@keyframes sdRain { 0% { transform: translateY(0); opacity: 0; } 20% { opacity: 1; } 100% { transform: translateY(16px); opacity: 0; } }
+@keyframes sdCloud { 0%,100% { transform: translateX(-2px); } 50% { transform: translateX(2px); } }
+/* 좁은 화면에선 말풍선 높이 조정 (구름과 안 겹치게 그대로 왼쪽) */
+@media (prefers-reduced-motion: reduce) { .st-snowman.sd *, .st-sm-cloud, .st-sm-cloud i { animation: none !important; } }
+/* 먹구름 작게 · 머리 바로 위 (날짜 글자와 안 겹치게) */
+.st-sm-cloud { top: -9px; width: 28px; height: 10px; margin-left: -12px; }
+.st-sm-cloud span { border-radius: 6px; box-shadow: 6px -4px 0 -1px #64748b, -4px -3px 0 -2px #64748b, 12px -2px 0 -3px #64748b; }
+.st-sm-cloud i { top: 10px; height: 4px; animation-name: sdRain2; }
+.st-sm-cloud i.r1 { left: 6px; } .st-sm-cloud i.r2 { left: 13px; } .st-sm-cloud i.r3 { left: 20px; }
+@keyframes sdRain2 { 0% { transform: translateY(0); opacity: 0; } 25% { opacity: 1; } 100% { transform: translateY(9px); opacity: 0; } }
+@media (min-width: 440px) { .st-sm-cloud { top: -12px; width: 34px; height: 12px; } }
+/* 말풍선은 어느 화면이든 눈사람 왼쪽 (머리 위는 먹구름 자리) */
+.st-sm-bubble { left: auto; right: 100%; bottom: 16px; margin: 0 4px 0 0; transform: none; animation-name: stSmBubbleL; }
+.st-sm-bubble::after { left: 100%; top: 50%; margin: -5px 0 0; border-top-color: transparent; border-left-color: #fff; }
+@keyframes stSmBubbleL { 0%,100% { transform: translateY(0); } 50% { transform: translateY(-3px); } }

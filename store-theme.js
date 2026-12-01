@@ -174,34 +174,46 @@
   // 겨울 눈사람 (11~2월) · 인사말과 순위 박스 사이
   function snowmanHtml() {
     var m = new Date().getMonth(); if (m > 1 && m < 10) return "";
-    return '<div class="st-snowman" aria-hidden="true">' +
+    // 슬픈데 킹받는 눈사람: 폭포 눈물 + 콧물 풍선 + 삐죽 떨리는 입 + 머리 위 먹구름 + 흐느끼며 들썩
+    return '<div class="st-snowman sd" aria-hidden="true">' +
+      '<i class="st-sf f1"></i><i class="st-sf f2"></i><i class="st-sf f4"></i>' +
+      '<div class="st-sm-cloud"><span></span><i class="r1"></i><i class="r2"></i><i class="r3"></i></div>' +
       '<div class="st-sm-bubble">성희,선미<br>보고 싶따 ㅜㅜ</div>' +
-      '<i class="st-sf f1"></i><i class="st-sf f2"></i><i class="st-sf f3"></i><i class="st-sf f4"></i><i class="st-sf f5"></i>' +
       '<svg viewBox="0 0 80 100" class="st-sm-body">' +
-        '<ellipse cx="40" cy="95" rx="26" ry="4" fill="rgba(0,0,0,.18)"/>' +
-        '<g class="st-sm-sway">' +
-          '<line class="st-sm-arm-l" x1="22" y1="58" x2="5" y2="48" stroke="#7a4a21" stroke-width="2.6" stroke-linecap="round"/>' +
-          '<line x1="9" y1="50" x2="4" y2="54" stroke="#7a4a21" stroke-width="2" stroke-linecap="round"/>' +
-          '<g class="st-sm-wave"><line x1="58" y1="58" x2="75" y2="44" stroke="#7a4a21" stroke-width="2.6" stroke-linecap="round"/>' +
-          '<line x1="71" y1="47" x2="76" y2="51" stroke="#7a4a21" stroke-width="2" stroke-linecap="round"/></g>' +
-          '<circle cx="40" cy="75" r="20" fill="#fff"/><circle cx="40" cy="75" r="20" fill="url(#stSmShade)"/>' +
-          '<circle cx="40" cy="47" r="15" fill="#fff"/><circle cx="40" cy="47" r="15" fill="url(#stSmShade)"/>' +
-          '<circle cx="40" cy="68" r="2" fill="#1f2937"/><circle cx="40" cy="77" r="2" fill="#1f2937"/><circle cx="40" cy="86" r="2" fill="#1f2937"/>' +
-          '<path d="M25 52 Q40 60 55 52 L55 57 Q40 65 25 57 Z" fill="#e11d48"/>' +
-          '<path class="st-sm-scarf" d="M47 56 L52 72 L45 72 L42 58 Z" fill="#be123c"/>' +
+        '<defs><radialGradient id="stSmShade" cx="35%" cy="30%" r="75%"><stop offset="60%" stop-color="#fff" stop-opacity="0"/><stop offset="100%" stop-color="#93c5fd" stop-opacity=".55"/></radialGradient></defs>' +
+        '<ellipse cx="40" cy="95" rx="24" ry="4" fill="rgba(0,0,0,.2)"/>' +
+        '<ellipse class="st-sm-puddle" cx="40" cy="95" rx="10" ry="2.2" fill="#7dd3fc" opacity=".75"/>' +
+        '<g class="st-sm-sob">' +
+          '<g class="st-sm-arm-l"><line x1="22" y1="64" x2="9" y2="78" stroke="#7a4a21" stroke-width="2.6" stroke-linecap="round"/><line x1="12" y1="75" x2="7" y2="73" stroke="#7a4a21" stroke-width="2" stroke-linecap="round"/></g>' +
+          '<g class="st-sm-arm-r"><line x1="57" y1="62" x2="52" y2="46" stroke="#7a4a21" stroke-width="2.6" stroke-linecap="round"/><line x1="53" y1="49" x2="57" y2="45" stroke="#7a4a21" stroke-width="2" stroke-linecap="round"/></g>' +
+          '<circle cx="40" cy="76" r="19" fill="#fff"/><circle cx="40" cy="76" r="19" fill="url(#stSmShade)"/>' +
+          '<circle cx="40" cy="70" r="1.9" fill="#1f2937"/><circle cx="40" cy="78" r="1.9" fill="#1f2937"/><circle cx="40" cy="86" r="1.9" fill="#1f2937"/>' +
+          '<path d="M25 57 Q40 64 55 57 L55 61 Q40 68 25 61 Z" fill="#64748b"/>' +
           '<g class="st-sm-head">' +
-            '<circle cx="34" cy="43" r="1.9" fill="#1f2937"/><circle cx="46" cy="43" r="1.9" fill="#1f2937"/>' +
-            '<path d="M40 46 L52 49 L40 50 Z" fill="#f97316"/>' +
-            '<path d="M34 51 Q40 54 46 51" stroke="#1f2937" stroke-width="1.3" fill="none" stroke-linecap="round"/>' +
-            '<circle cx="31" cy="49" r="2.4" fill="#fda4af" opacity=".7"/><circle cx="49" cy="49" r="2.4" fill="#fda4af" opacity=".7"/>' +
-            '<rect x="27" y="31" width="26" height="4" rx="1.5" fill="#1f2937"/>' +
-            '<rect x="31" y="15" width="18" height="17" rx="2" fill="#1f2937"/>' +
-            '<rect x="31" y="27" width="18" height="3.5" fill="#e11d48"/>' +
+            '<circle cx="40" cy="46" r="15" fill="#fff"/><circle cx="40" cy="46" r="15" fill="url(#stSmShade)"/>' +
+            // 축 처진 눈썹
+            '<path d="M29 37 L36 35" stroke="#1f2937" stroke-width="1.8" stroke-linecap="round"/><path d="M44 35 L51 37" stroke="#1f2937" stroke-width="1.8" stroke-linecap="round"/>' +
+            // 글썽글썽 큰 눈 (반짝이 2개)
+            '<circle cx="33.5" cy="42" r="3.6" fill="#1f2937"/><circle cx="46.5" cy="42" r="3.6" fill="#1f2937"/>' +
+            '<circle cx="34.8" cy="40.6" r="1.4" fill="#fff"/><circle cx="32.4" cy="43.3" r=".7" fill="#fff"/>' +
+            '<circle cx="47.8" cy="40.6" r="1.4" fill="#fff"/><circle cx="45.4" cy="43.3" r=".7" fill="#fff"/>' +
+            '<path d="M29.8 44.5 Q33.5 46.6 37.2 44.5" stroke="#7dd3fc" stroke-width="1.4" fill="none"/><path d="M42.8 44.5 Q46.5 46.6 50.2 44.5" stroke="#7dd3fc" stroke-width="1.4" fill="none"/>' +
+            // 폭포 눈물
+            '<path class="st-sm-tear tl" d="M31 45 Q28 52 23 58" stroke="#7dd3fc" stroke-width="2.4" fill="none" stroke-linecap="round" stroke-dasharray="3 3"/>' +
+            '<path class="st-sm-tear tr" d="M49 45 Q52 52 57 58" stroke="#7dd3fc" stroke-width="2.4" fill="none" stroke-linecap="round" stroke-dasharray="3 3"/>' +
+            // 당근 코 (축 처짐) + 콧물 풍선
+            '<path d="M40 47 L48 52 L40 50 Z" fill="#f97316"/>' +
+            '<circle class="st-sm-snot" cx="38" cy="50.5" r="3.2" fill="#bae6fd" fill-opacity=".6" stroke="#7dd3fc" stroke-width=".6"/>' +
+            // 삐죽 떨리는 입
+            '<path class="st-sm-mouth" d="M34 56 Q36 53.5 38 55.5 Q40 53 42 55.5 Q44 53.5 46 56" stroke="#1f2937" stroke-width="1.4" fill="none" stroke-linecap="round" stroke-linejoin="round"/>' +
+            // 비뚤어진 모자
+            '<g class="st-sm-hat"><rect x="26" y="28" width="28" height="4" rx="1.5" fill="#1f2937"/><rect x="31" y="11" width="18" height="18" rx="2" fill="#1f2937"/><rect x="31" y="24" width="18" height="3.5" fill="#475569"/></g>' +
           '</g>' +
         '</g>' +
-        '<defs><radialGradient id="stSmShade" cx="35%" cy="30%" r="75%"><stop offset="60%" stop-color="#fff" stop-opacity="0"/><stop offset="100%" stop-color="#93c5fd" stop-opacity=".55"/></radialGradient></defs>' +
       '</svg></div>';
   }
+
+
 
   function renderHello() {
     var menu = document.getElementById("tab-menu"); if (!menu || !me()) return;
