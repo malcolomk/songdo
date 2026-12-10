@@ -1397,3 +1397,10 @@ body.tb-sheet-open { overflow: hidden; }
 .perm-unblock { flex-shrink: 0; height: 32px; padding: 0 12px; border-radius: 9px; border: 0; background: #dc2626; color: #fff; font-size: 12px; font-weight: 800; cursor: pointer; }
 .perm-unblock:disabled { opacity: .6; }
 .login-temp-pw { display: none !important; }   /* 로그인 화면 임시 비밀번호 안내 숨김 */
+
+/* 권한 관리: 아이디 옆 정지 표시 + 해제 버튼 (2026-12-04) */
+.perm-warn.blocked { background: #fee2e2; color: #b91c1c; border-color: #fecaca; }
+.perm-unblock.sm { height: 24px; padding: 0 9px; border-radius: 7px; font-size: 11px; margin-left: 4px; vertical-align: middle; }
+.perm-blocked.none { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 6px; background: #f0fdf4; border: 1px solid #bbf7d0; color: #15803d; font-size: 12.5px; font-weight: 800; padding: 9px 12px; border-radius: 10px; margin-bottom: 10px; }
+.perm-blocked.none small { font-weight: 600; color: #4b5563; font-size: 11px; }
+.perm-blocked.none.warn { background: #fffbeb; border-color: #fde68a; color: #b45309; }

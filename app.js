@@ -515,6 +515,8 @@ async function handleLoginSubmit(e) {
     const msg = String(authError.message || "");
     if (/invalid login credentials/i.test(msg)) {
       showToast("아이디 또는 비밀번호가 올바르지 않습니다.", "danger");
+    } else if (/banned/i.test(msg)) {
+      showToast("이 아이디는 20일 이상 접속하지 않아 정지되었어요. 관리자(jipar5, junkoo)에게 정지 해제를 요청해 주세요.", "danger");
     } else {
       showToast("로그인 중 오류가 발생했습니다: " + msg, "danger");
     }

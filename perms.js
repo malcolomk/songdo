@@ -105,6 +105,15 @@
       if (r.error) throw r.error;
       await Promise.all([loadSeen(), loadInactive()]);
       state.list = (r.data || []).filter(function (u) { return u.app_role !== "viewer" && String(u.login_id).toLowerCase() !== "test"; });
+      // 정지된 아이디는 permission_list 에서 빠지므로, 정지 목록(inactive_status)에서 다시 넣어 줌 → 목록에서 사라지지 않게
+      if (state.inactive) {
+        var have = {}; state.list.forEach(function (u) { have[String(u.login_id).toLowerCase()] = true; });
+        Object.keys(state.inactive).forEach(function (k) {
+          var x = state.inactive[k]; if (!x.blocked || have[k] || k === "test" || k === "guest1") return;
+          state.list.push({ login_id: x.login_id, app_role: "staff", si_always: false, sc_always: false, _blocked: true });
+        });
+        state.list.sort(function (a, b) { return String(a.login_id).toLowerCase() < String(b.login_id).toLowerCase() ? -1 : 1; });
+      }
       render();
     } catch (e) {
       var msg = String((e && e.message) || e);
@@ -150,14 +159,17 @@
   }
   function warnHtml(id) {
     var x = state.inactive && state.inactive[String(id).toLowerCase()];
-    if (!x || !x.warn_count) return "";
+    if (!x) return "";
+    if (x.blocked) return '<span class="perm-warn blocked"><i class="fa-solid fa-ban"></i> 정지됨</span>' +
+      '<button type="button" class="perm-unblock sm" data-unblock="' + esc(x.login_id) + '">정지 해제</button>';
+    if (!x.warn_count) return "";
     return '<span class="perm-warn">미접속 경고 ' + x.warn_count + '회</span>';
   }
   function blockedHtml() {
-    if (!state.inactive) return "";
+    if (!state.inactive) return '<div class="perm-blocked none warn"><i class="fa-solid fa-triangle-exclamation"></i> 정지된 아이디를 확인할 수 없어요 <small>Supabase에서 DB설정/31번 SQL을 실행하면 정지된 아이디와 [정지 해제] 버튼이 여기 나와요</small></div>';
     var list = Object.keys(state.inactive).map(function (k) { return state.inactive[k]; }).filter(function (x) { return x.blocked; });
-    if (!list.length) return "";
-    return '<div class="perm-blocked"><div class="perm-blocked-title"><i class="fa-solid fa-ban"></i> 차단된 아이디 ' + list.length + '명</div>' +
+    if (!list.length) return '<div class="perm-blocked none"><i class="fa-solid fa-circle-check"></i> 정지된 아이디 없음 <small>정지되면 여기와 아이디 옆에 [정지 해제] 버튼이 나와요</small></div>';
+    return '<div class="perm-blocked"><div class="perm-blocked-title"><i class="fa-solid fa-ban"></i> 정지된 아이디 ' + list.length + '명</div>' +
       list.map(function (x) {
         var d = x.blocked_at ? new Date(x.blocked_at) : null;
         return '<div class="perm-blocked-row"><div><b>' + esc(nameOf(x.login_id) || x.login_id) + '</b> <span class="perm-id">' + esc(x.login_id) + '</span>' +
