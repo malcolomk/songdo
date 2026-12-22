@@ -1,11 +1,11 @@
 // freenote.js — 프리노트
-// · jipar5/junkoo 가 Fixa 'Refilled locations' 표(CSV 또는 엑셀)를 올리면 모든 직원이 같은 목록을 봄
+// · jipar5/sunggwan 가 Fixa 'Refilled locations' 표(CSV 또는 엑셀)를 올리면 모든 직원이 같은 목록을 봄
 // · 오늘 할일(매장 재고 체크 아래)에 "프리노트 N개" 카드 → 누르면 목록 (사진·품명·채운 수량·예상 매출·창고 재고/위치)
 // · 서버 표: freenote_uploads (DB설정/23_프리노트.sql) — 올릴 때마다 쌓이고 최신 것만 표시
 (function () {
   "use strict";
 
-  var T = "freenote_uploads", MANAGERS = ["jipar5", "junkoo"];
+  var T = "freenote_uploads", MANAGERS = ["jipar5", "sunggwan"];
   var state = { cur: null, metas: [], selDate: null, q: "", loaded: false, done: {}, isNew: {}, sort: (function () { try { return localStorage.getItem("fn_sort") || "qty"; } catch (e) { return "qty"; } })() };   // isNew: { artno: set_by }   // done: { artno: done_by }
 
   function esc(v) { return String(v == null ? "" : v).replace(/[&<>"']/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]; }); }
@@ -196,7 +196,7 @@
       if (!r.error) { state.isNew = {}; (r.data || []).forEach(function (x) { state.isNew[x.artno] = x.set_by || "✓"; }); }
     } catch (e) {}
   }
-  // NEW 표시 켜고 끄기 (jipar5, junkoo 만)
+  // NEW 표시 켜고 끄기 (jipar5, sunggwan 만)
   async function toggleNew(art) {
     if (!isManager()) return;
     var c = client(); if (!c) return;
@@ -215,7 +215,7 @@
     }
   }
   async function toggleDone(art) {
-    // 완료: 직원 누구나 · 취소: 누른 본인 또는 jipar5, junkoo
+    // 완료: 직원 누구나 · 취소: 누른 본인 또는 jipar5, sunggwan
     if (!state.cur || !state.cur.id) return;
     var cur0 = state.done[art];
     if (cur0 && !isManager() && String(cur0.by).toLowerCase() !== me().toLowerCase()) { toast(cur0.by + " 님이 완료한 항목이에요. 취소는 완료한 사람이나 관리자만 할 수 있어요.", "info"); return; }
@@ -255,7 +255,7 @@
     box.style.display = state.upMsg ? "" : "none";
   }
   async function upload(file) {
-    if (!isManager()) { toast("Songdo Prenote 올리기는 jipar5, junkoo 만 할 수 있어요. (지금 아이디: " + (me() || "없음") + ")", "warning"); return; }
+    if (!isManager()) { toast("Songdo Prenote 올리기는 jipar5, sunggwan 만 할 수 있어요. (지금 아이디: " + (me() || "없음") + ")", "warning"); return; }
     toast("📄 " + file.name + " 읽는 중…", "info"); setUpMsg("info", "📄 " + file.name + " 읽는 중…");
     var c = client(); if (!c) { toast("서버에 연결할 수 없습니다.", "danger"); return; }
     var btn = document.getElementById("fn-upload-btn"); if (btn) { btn.disabled = true; btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> 올리는 중…'; }
@@ -279,7 +279,7 @@
     } catch (e) {
       var msg = String((e && e.message) || e);
       setUpMsg("err", "⚠️ 올리기 실패 — " + msg + "  (" + file.name + ")");
-      toast(/relation .*freenote_uploads|freenote_uploads.*does not exist|404/i.test(msg) ? "DB 설정(23_프리노트.sql)을 먼저 실행해 주세요." : /row-level security/i.test(msg) ? "올리기 권한이 없어요 (jipar5, junkoo만 가능)." : "올리기 실패: " + msg, "danger");
+      toast(/relation .*freenote_uploads|freenote_uploads.*does not exist|404/i.test(msg) ? "DB 설정(23_프리노트.sql)을 먼저 실행해 주세요." : /row-level security/i.test(msg) ? "올리기 권한이 없어요 (jipar5, sunggwan만 가능)." : "올리기 실패: " + msg, "danger");
       renderList();
     }
   }

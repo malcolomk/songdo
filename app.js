@@ -24,16 +24,16 @@ try {
 // --- Allowed User IDs List ---
 const ALLOWED_USER_IDS = [
   "amseo",
-  "sulee21", "jocho16", "jipar5", "hycho30", "julee33", 
-  "tabae3", "goyoo", "suahn2", "yehan1", "secho12",
-  "junkoo", "minjong", "micho51", "sekim63", "szpar19", 
+  "jocho16", "jipar5", "hycho30", "julee33", 
+  "tabae3", "goyoo", "yehan1", "secho12",
+  "sunggwan", "minjong", "micho51", "sekim63", "szpar19", 
   "sukim68", "yonoh", "yocho36",
   "guest1", // 게스트 (공용 · 일반 직원과 같은 권한 · 비밀번호 songdo522)
   "test"   // 기능 시험용 (기록은 DB설정/8_test계정_기록정리.sql 로 한 번에 지울 수 있음)
 ];
 
 // --- Designated Admin Users List ---
-const ADMIN_USERS = ["jipar5", "hycho30", "junkoo", "minjong", "julee33"];
+const ADMIN_USERS = ["jipar5", "hycho30", "sunggwan", "minjong", "julee33"];
 
 // --- Supabase Auth: 로그인 아이디 → 내부용 이메일 주소 ---
 // 실제로 메일이 오가지 않는 내부용 주소입니다. SQL(1_계정생성.sql)의 도메인과 같아야 합니다.
@@ -43,9 +43,9 @@ function loginIdToEmail(id) {
 }
 // --- 아이디 찾기: 이름 → 아이디 (로그인 화면) ---
 const USER_ID_NAMES = {
-  amseo: "은주", sulee21: "선미", jocho16: "종선", jipar5: "지인", hycho30: "혜원",
-  julee33: "준영", tabae3: "태선", goyoo: "고운", suahn2: "성희", yehan1: "연지",
-  secho12: "석", junkoo: "준성", minjong: "민종", micho51: "민우",
+  amseo: "은주", jocho16: "종선", jipar5: "지인", hycho30: "혜원",
+  julee33: "준영", tabae3: "태선", goyoo: "고운", yehan1: "연지",
+  secho12: "석", sunggwan: "성관", minjong: "민종", micho51: "민우",
   sekim63: "서우", szpar19: "소휘", sukim68: "선희", yonoh: "영배", yocho36: "영진",
   guest1: "게스트",
   test: "기능 시험용"
@@ -516,7 +516,7 @@ async function handleLoginSubmit(e) {
     if (/invalid login credentials/i.test(msg)) {
       showToast("아이디 또는 비밀번호가 올바르지 않습니다.", "danger");
     } else if (/banned/i.test(msg)) {
-      showToast("이 아이디는 20일 이상 접속하지 않아 정지되었어요. 관리자(jipar5, junkoo)에게 정지 해제를 요청해 주세요.", "danger");
+      showToast("이 아이디는 20일 이상 접속하지 않아 정지되었어요. 관리자(jipar5, sunggwan)에게 정지 해제를 요청해 주세요.", "danger");
     } else {
       showToast("로그인 중 오류가 발생했습니다: " + msg, "danger");
     }

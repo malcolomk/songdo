@@ -112,8 +112,8 @@
   }
 
 
-  // ---------- 권한: 관리자(jipar5, junkoo)가 아이디별로 켜고 끔 · 켜면 3시간 (서버에서도 막음) ----------
-  var MANAGERS = ["jipar5", "junkoo"];
+  // ---------- 권한: 관리자(jipar5, sunggwan)가 아이디별로 켜고 끔 · 켜면 3시간 (서버에서도 막음) ----------
+  var MANAGERS = ["jipar5", "sunggwan"];
   var acc = { allowed: null, expires: null, timer: null, list: [] };
   function isManager() { return MANAGERS.indexOf(me().toLowerCase()) !== -1; }
   function leftText(iso) {
@@ -134,11 +134,11 @@
     if (acc.allowed && acc.expires) acc.timer = setTimeout(function () { checkAccess().then(function () { render(); }); }, Math.min(new Date(acc.expires).getTime() - Date.now() + 1500, 2147483000));
     return acc.allowed;
   }
-  function denied() { toast("매장 재고 체크 권한이 없는 아이디예요. 관리자(jipar5, junkoo)에게 권한을 요청해 주세요.", "warning"); }
+  function denied() { toast("매장 재고 체크 권한이 없는 아이디예요. 관리자(jipar5, sunggwan)에게 권한을 요청해 주세요.", "warning"); }
   async function needAccess() { if (acc.allowed === true && (!acc.expires || new Date(acc.expires).getTime() > Date.now())) return true; var ok = await checkAccess(); if (!ok) { denied(); render(); } return ok; }
   function accessBarHtml() {
     if (isViewer()) return "";
-    if (acc.allowed === false) return '<div class="si-lock-bar"><i class="fa-solid fa-lock"></i><div><b>매장 재고 체크 권한이 없어요</b><span>체크는 관리자(jipar5, junkoo)가 켜 준 아이디만 할 수 있어요 (켜면 3시간 동안 가능). 현황·기록·엑셀은 그대로 볼 수 있어요.</span></div></div>';
+    if (acc.allowed === false) return '<div class="si-lock-bar"><i class="fa-solid fa-lock"></i><div><b>매장 재고 체크 권한이 없어요</b><span>체크는 관리자(jipar5, sunggwan)가 켜 준 아이디만 할 수 있어요 (켜면 3시간 동안 가능). 현황·기록·엑셀은 그대로 볼 수 있어요.</span></div></div>';
     if (acc.allowed && acc.expires) return '<div class="si-lock-bar ok"><i class="fa-solid fa-unlock"></i><div><b>매장 재고 체크 권한 켜짐 · ' + esc(leftText(acc.expires)) + '</b><span>관리자가 켜 준 뒤 3시간 동안 쓸 수 있고, 시간이 지나면 자동으로 꺼져요.</span></div></div>';
     return "";
   }
@@ -157,7 +157,7 @@
     m = document.createElement("div"); m.id = "sc-access-modal"; m.className = "tb-sheet-backdrop";
     m.innerHTML = '<div class="tb-sheet si-access-sheet" role="dialog" aria-modal="true">' +
       '<div class="tb-sheet-top"><span class="tb-sheet-step sc-step"><i class="fa-solid fa-user-shield"></i> 매장 재고 체크 권한</span><button type="button" class="tb-sheet-close" aria-label="닫기"><i class="fa-solid fa-xmark"></i></button></div>' +
-      '<div class="tb-sheet-scroll"><div class="si-access-help">켜진 아이디만 매장 재고 체크를 시작·입력할 수 있어요. <b>켜면 3시간 동안만 가능</b>하고 시간이 지나면 자동으로 꺼져요. jipar5, junkoo는 항상 가능해요.</div><div id="sc-access-list"></div></div></div>';
+      '<div class="tb-sheet-scroll"><div class="si-access-help">켜진 아이디만 매장 재고 체크를 시작·입력할 수 있어요. <b>켜면 3시간 동안만 가능</b>하고 시간이 지나면 자동으로 꺼져요. jipar5, sunggwan는 항상 가능해요.</div><div id="sc-access-list"></div></div></div>';
     m.addEventListener("click", function (e) { if (e.target === m || e.target.closest(".tb-sheet-close")) closeAccess(); });
     document.body.appendChild(m); return m;
   }

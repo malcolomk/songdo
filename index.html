@@ -592,7 +592,7 @@
             <span style="font-size:11px; font-weight:700; color:#64748b;">창고 층별 간편 출고 & 피킹</span>
           </div>
           <div style="display:flex; align-items:center; gap:5px;">
-            <button type="button" id="btn-picklist-zone-reset" onclick="handleZoneStockReset()" style="font-size:10.5px; height:24px; padding:0 7px; border-radius:6px; display:inline-flex; align-items:center; justify-content:center; gap:3px; cursor:pointer; background:#fef2f2; color:#dc2626; border:1px solid #fecaca; font-weight:800; transition:all 0.15s ease; box-sizing:border-box; white-space:nowrap;" title="현재 선택된 구역 전체 재고 및 아티클 삭제 리셋 (junkoo, jipar5 전용)">
+            <button type="button" id="btn-picklist-zone-reset" onclick="handleZoneStockReset()" style="font-size:10.5px; height:24px; padding:0 7px; border-radius:6px; display:inline-flex; align-items:center; justify-content:center; gap:3px; cursor:pointer; background:#fef2f2; color:#dc2626; border:1px solid #fecaca; font-weight:800; transition:all 0.15s ease; box-sizing:border-box; white-space:nowrap;" title="현재 선택된 구역 전체 재고 및 아티클 삭제 리셋 (sunggwan, jipar5 전용)">
               <i class="fa-solid fa-trash-can" style="font-size:9.5px;"></i> <span id="picklist-reset-zone-label">B1 리셋</span>
             </button>
             <button type="button" class="btn-secondary sm" onclick="if(typeof renderSimplePicklist === 'function') renderSimplePicklist()" style="font-size:10.5px; height:24px; padding:0 7px; border-radius:6px; display:inline-flex; align-items:center; justify-content:center; gap:3px; cursor:pointer; box-sizing:border-box; white-space:nowrap;">
@@ -1515,17 +1515,15 @@
             <label for="reset-id">아이디</label>
             <select id="reset-id" required class="input-control">
               <option value="">아이디 선택...</option>
-              <option value="junkoo">junkoo (👑 관리자)</option>
+              <option value="sunggwan">sunggwan (👑 관리자)</option>
               <option value="minjong">minjong (👑 관리자)</option>
               <option value="jipar5">jipar5 (👑 관리자)</option>
               <option value="hycho30">hycho30 (👑 관리자)</option>
               <option value="julee33">julee33 (👑 관리자)</option>
               <option value="amseo">amseo</option>
-              <option value="sulee21">sulee21</option>
               <option value="jocho16">jocho16</option>
               <option value="tabae3">tabae3</option>
               <option value="goyoo">goyoo</option>
-              <option value="suahn2">suahn2</option>
               <option value="yehan1">yehan1</option>
               <option value="secho12">secho12</option>
               <option value="micho51">micho51</option>
@@ -1730,7 +1728,7 @@
                   <div style="margin-top:4px; display:flex; flex-wrap:wrap; gap:4px;">
                     <span class="manual-badge-pill admin">jipar5</span>
                     <span class="manual-badge-pill admin">hycho30</span>
-                    <span class="manual-badge-pill admin">junkoo</span>
+                    <span class="manual-badge-pill admin">sunggwan</span>
                     <span class="manual-badge-pill admin">minjong</span>
                     <span class="manual-badge-pill admin">julee33</span>
                   </div>
@@ -2704,8 +2702,8 @@
 
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script src="audit.js?v=2.5.0"></script>
-  <script src="app.js?v=2.8.3"></script>
-  <script src="custom.js?v=2.6.13"></script>
+  <script src="app.js?v=2.9.0"></script>
+  <script src="custom.js?v=2.6.14"></script>
   
   <script>
     // Premium Wait List Override & Features
@@ -3716,11 +3714,11 @@
   <script src="testbuy_l2.js?v=20261007"></script>
   <script src="testbuy.js?v=4.8.1"></script>
   <script src="cyclecount.js?v=1.1.2"></script>
-  <script src="storecheck.js?v=1.10.2"></script>
+  <script src="storecheck.js?v=1.10.3"></script>
   <script src="urgentcheck.js?v=1.3.1"></script>
-  <script src="perms.js?v=1.6.2"></script>
-  <script src="freenote.js?v=2.0.3"></script>
-  <script src="enhance.js?v=2.26.1"></script>
+  <script src="perms.js?v=1.6.3"></script>
+  <script src="freenote.js?v=2.0.4"></script>
+  <script src="enhance.js?v=2.26.2"></script>
   <script src="xmas.js?v=1.0.0"></script>
   <script src="store-theme.js?v=1.9.0"></script>
 </body>

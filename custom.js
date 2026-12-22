@@ -2402,8 +2402,8 @@ window.renderPicklistZoneTabs = function() {
   }
 };
 
-// 구역 리셋 권한: jipar5·junkoo 만 (모든 구역)
-window.ZONE_RESET_MANAGERS = ["junkoo", "jipar5"];
+// 구역 리셋 권한: jipar5·sunggwan 만 (모든 구역)
+window.ZONE_RESET_MANAGERS = ["sunggwan", "jipar5"];
 window.ZONE_RESET_LIMITED = {};   // 구역별로 따로 권한을 줄 아이디 (현재 없음)
 window.getZoneResetUser = function() {
   return String((typeof currentUser !== 'undefined' && currentUser) 

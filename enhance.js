@@ -417,12 +417,12 @@ window.closeDevNotice = function () {
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", init); else init();
 })();
 
-// ===== 매장 입고 권한: 관리자(jipar5, junkoo)가 아이디별로 켜고 끔 =====
+// ===== 매장 입고 권한: 관리자(jipar5, sunggwan)가 아이디별로 켜고 끔 =====
 // · 켜진 아이디만 담기/저장/삭제 가능 (DB에서도 막음) · 기록 보기와 엑셀은 누구나
 // · 켜면 3시간 동안만 유효 → 지나면 자동으로 꺼짐 (서버 시간 기준)
 (function () {
   "use strict";
-  var MANAGERS = ["jipar5", "junkoo"];
+  var MANAGERS = ["jipar5", "sunggwan"];
   var DEFAULTS = ["julee33", "hycho30", "yonoh", "jocho16"];   // 기본 권한(항상 가능): 준영·혜원·영배·종선 (서버 is_store_inbound_default 와 같게)
   var state = { allowed: null, list: [], checking: false, expires: null, timer: null };
   function leftText(iso) {
@@ -469,7 +469,7 @@ window.closeDevNotice = function () {
     bar.className = "si-lock-bar" + (timed ? " ok" : "");
     bar.innerHTML = timed
       ? '<i class="fa-solid fa-unlock"></i><div><b>매장 입고 권한 켜짐 · ' + esc(leftText(state.expires)) + '</b><span>관리자가 켜 준 뒤 3시간 동안 쓸 수 있고, 시간이 지나면 자동으로 꺼져요.</span></div>'
-      : '<i class="fa-solid fa-lock"></i><div><b>매장 입고 권한이 없어요</b><span>입고 등록은 관리자(jipar5, junkoo)가 켜 준 아이디만 할 수 있어요 (켜면 3시간 동안 가능). 기록 보기와 엑셀은 그대로 쓸 수 있어요.</span></div>';
+      : '<i class="fa-solid fa-lock"></i><div><b>매장 입고 권한이 없어요</b><span>입고 등록은 관리자(jipar5, sunggwan)가 켜 준 아이디만 할 수 있어요 (켜면 3시간 동안 가능). 기록 보기와 엑셀은 그대로 쓸 수 있어요.</span></div>';
     ["store-barcode-input", "btn-save-store-inbound"].forEach(function (id) { var el = document.getElementById(id); if (el) el.disabled = locked; });
     var head = tab.querySelector("#btn-store-excel-export");
     var mb = document.getElementById("btn-si-access");
@@ -482,7 +482,7 @@ window.closeDevNotice = function () {
     if (mb) mb.style.display = isManager() ? "" : "none";
   }
 
-  function denied() { toast("매장 입고 권한이 없는 아이디예요. 관리자(jipar5, junkoo)에게 권한을 요청해 주세요.", "warning"); }
+  function denied() { toast("매장 입고 권한이 없는 아이디예요. 관리자(jipar5, sunggwan)에게 권한을 요청해 주세요.", "warning"); }
 
   function wrapFns() {
     var add = window.addStoreInboundCartItem;
@@ -508,7 +508,7 @@ window.closeDevNotice = function () {
     m = document.createElement("div"); m.id = "si-access-modal"; m.className = "tb-sheet-backdrop";
     m.innerHTML = '<div class="tb-sheet si-access-sheet" role="dialog" aria-modal="true">' +
       '<div class="tb-sheet-top"><span class="tb-sheet-step si-step"><i class="fa-solid fa-user-shield"></i> 매장 입고 권한</span><button type="button" class="tb-sheet-close" aria-label="닫기"><i class="fa-solid fa-xmark"></i></button></div>' +
-      '<div class="tb-sheet-scroll"><div class="si-access-help">켜진 아이디만 매장 입고를 등록·삭제할 수 있어요. <b>켜면 3시간 동안만 가능</b>하고 시간이 지나면 자동으로 꺼져요. jipar5, junkoo와 기본 권한(준영·혜원·영배·종선)은 항상 가능해요.</div><div id="si-access-list"></div></div></div>';
+      '<div class="tb-sheet-scroll"><div class="si-access-help">켜진 아이디만 매장 입고를 등록·삭제할 수 있어요. <b>켜면 3시간 동안만 가능</b>하고 시간이 지나면 자동으로 꺼져요. jipar5, sunggwan와 기본 권한(준영·혜원·영배·종선)은 항상 가능해요.</div><div id="si-access-list"></div></div></div>';
     m.addEventListener("click", function (e) { if (e.target === m || e.target.closest(".tb-sheet-close")) closeModal(); });
     document.body.appendChild(m); return m;
   }
@@ -1313,7 +1313,7 @@ window.closeDevNotice = function () {
 // ===== 미접속 경고: 10일 넘게 접속 기록이 없으면 경고창 · 20일 넘으면 아이디 정지 =====
 // · 판단·정지는 서버가 함 (DB설정/28_미접속_10일경고_20일정지.sql 의 record_visit)
 // · 28번 실행 전이면 서버가 보내준 기준(예전 27번) 그대로 따름
-// · jipar5, junkoo, test, guest1 은 제외 (서버에서도 제외)
+// · jipar5, sunggwan, test, guest1 은 제외 (서버에서도 제외)
 (function () {
   "use strict";
   var WARN_DAYS = 10, BLOCK_DAYS = 20, shown = false;
@@ -1322,7 +1322,7 @@ window.closeDevNotice = function () {
   function fmt(d) { return d.getFullYear() + "." + String(d.getMonth() + 1).padStart(2, "0") + "." + String(d.getDate()).padStart(2, "0"); }
   function check(data) {
     if (typeof data === "string") data = { prev_visit: data };
-    var id = me(); if (shown || !id || ["test", "guest1", "jipar5", "junkoo"].indexOf(id) !== -1 || !data) return;
+    var id = me(); if (shown || !id || ["test", "guest1", "jipar5", "sunggwan"].indexOf(id) !== -1 || !data) return;
     var prev = new Date(data.prev_visit); if (isNaN(prev)) return;
     var days = typeof data.gap_days === "number" ? data.gap_days : Math.floor((Date.now() - prev.getTime()) / 86400000);
     var fromServer = typeof data.warned_now === "boolean";
@@ -1334,7 +1334,7 @@ window.closeDevNotice = function () {
       '<div class="iw-icon"><i class="fa-solid ' + (blocked ? 'fa-ban' : 'fa-triangle-exclamation') + '"></i></div>' +
       '<div class="iw-title">' + days + '일 동안 접속 기록이 없어요.</div>' +
       '<div class="iw-body"><b>' + esc(id) + '</b>, 마지막 접속은 <b>' + fmt(prev) + '</b>이었어요.<br>' +
-        (blocked ? '<b class="iw-blocked">' + BLOCK_DAYS + '일 이상 접속하지 않아 이 아이디는 정지되었습니다.</b><br>관리자(jipar5, junkoo)에게 정지 해제를 요청해 주세요.'
+        (blocked ? '<b class="iw-blocked">' + BLOCK_DAYS + '일 이상 접속하지 않아 이 아이디는 정지되었습니다.</b><br>관리자(jipar5, sunggwan)에게 정지 해제를 요청해 주세요.'
                  : '<span class="iw-count">' + BLOCK_DAYS + '일 동안 접속하지 않으면 아이디가 정지됩니다</span><br>적극적으로 해당 사이트를 사용해 주세요.<br><small>(테스트바이, MFAQ, 입출고 등등)</small>') + '</div>' +
       '<div class="perm-pw-actions"><button type="button" class="perm-pw-ok iw-ok">' + (blocked ? '확인 (로그아웃)' : '확인했어요') + '</button></div></div>';
     document.body.appendChild(d);

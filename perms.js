@@ -1,10 +1,10 @@
-// perms.js — 권한 관리 한 화면 (jipar5, junkoo 전용)
+// perms.js — 권한 관리 한 화면 (jipar5, sunggwan 전용)
 // · 아이디별 [매장 입고] [매장 재고 체크] 권한을 끄기 / 3시간 / 항상 으로 설정
 // · 3시간은 다시 누르면 3시간 연장 · 서버(permission_list, *_access 표)와 실시간 동기화
 (function () {
   "use strict";
 
-  var MANAGERS = ["jipar5", "junkoo"];
+  var MANAGERS = ["jipar5", "sunggwan"];
   var KINDS = [
     { key: "si", table: "store_inbound_access", label: "매장 입고", icon: "fa-dolly" },
     { key: "sc", table: "store_check_access", label: "매장 재고 체크", icon: "fa-store" }
@@ -49,7 +49,7 @@
     m = document.createElement("div"); m.id = "perm-sheet"; m.className = "tb-sheet-backdrop";
     m.innerHTML = '<div class="tb-sheet perm-sheet-box" role="dialog" aria-modal="true">' +
       '<div class="tb-sheet-top"><span class="tb-sheet-step perm-step"><i class="fa-solid fa-user-shield"></i> 권한 관리</span><button type="button" class="tb-sheet-close" aria-label="닫기"><i class="fa-solid fa-xmark"></i></button></div>' +
-      '<div class="tb-sheet-scroll"><div class="perm-help"><b>3시간</b>: 켜고 3시간 뒤 자동으로 꺼져요 (다시 누르면 3시간 연장). <b>항상</b>: 끌 때까지 계속 가능해요. jipar5, junkoo는 항상 가능해요.</div>' +
+      '<div class="tb-sheet-scroll"><div class="perm-help"><b>3시간</b>: 켜고 3시간 뒤 자동으로 꺼져요 (다시 누르면 3시간 연장). <b>항상</b>: 끌 때까지 계속 가능해요. jipar5, sunggwan는 항상 가능해요.</div>' +
       '<div class="perm-search"><i class="fa-solid fa-magnifying-glass"></i><input type="search" id="perm-q" placeholder="이름 또는 아이디 검색"></div>' +
       '<div id="perm-guest" class="perm-guest"></div><div id="perm-summary" class="perm-summary"></div><div id="perm-list"></div></div></div>';
     m.addEventListener("click", function (e) { if (e.target === m || e.target.closest(".tb-sheet-close")) close(); });
@@ -60,7 +60,7 @@
     return m;
   }
   async function open() {
-    if (!isManager()) { toast("권한 관리는 jipar5, junkoo만 할 수 있어요.", "warning"); return; }
+    if (!isManager()) { toast("권한 관리는 jipar5, sunggwan만 할 수 있어요.", "warning"); return; }
     ensureSheet().classList.add("active"); document.body.classList.add("tb-sheet-open");
     document.getElementById("perm-list").innerHTML = '<div class="tb-empty">불러오는 중…</div>';
     await load();
