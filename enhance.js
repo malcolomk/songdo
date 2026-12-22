@@ -587,7 +587,7 @@ window.closeDevNotice = function () {
 // 6) 품번을 찾으면 제품 카드(사진·이름·위치), 이름 입력칸은 미등록 제품일 때만   7) 오늘이 아닌 날짜면 노란 표시
 (function () {
   "use strict";
-  var ZONES = ["B1", "B2", "B3", "램프"];
+  var ZONES = ["B1", "B2", "B3"];   // 매장 창고(램프) 구역 삭제 (2026-12-22)
   var zoneChosen = false, lastSig = "", lastRecentSig = "";
   function $(id) { return document.getElementById(id); }
   function esc(v) { return String(v == null ? "" : v).replace(/[&<>"']/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]; }); }
@@ -890,7 +890,7 @@ window.closeDevNotice = function () {
 // ===== 구역 변경: 가운데 팝업에서 구역 버튼 한 번 누르면 바로 변경 =====
 (function () {
   "use strict";
-  var ZONES = ["B1", "B2", "B3", "램프"];
+  var ZONES = ["B1", "B2", "B3"];   // 매장 창고(램프) 구역 삭제 (2026-12-22)
   function esc(v) { return String(v == null ? "" : v).replace(/[&<>"']/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]; }); }
   function pad8(v) { var d = String(v || "").replace(/\D/g, ""); return d && d.length <= 8 ? d.padStart(8, "0") : String(v || "").trim(); }
   function info(no) {

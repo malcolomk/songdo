@@ -1204,7 +1204,6 @@ window.renderStockLocationDashboard = function() {
     ALL: { name: "전체 구역", items: 0, totalStock: 0, icon: "fa-boxes-stacked", color: "#0058a3", bg: "#eff6ff", border: "#bfdbfe" },
     B1: { name: "B1 구역", items: 0, totalStock: 0, icon: "fa-warehouse", color: "#2563eb", bg: "#eff6ff", border: "#bfdbfe" },
     B2: { name: "B2 구역", items: 0, totalStock: 0, icon: "fa-warehouse", color: "#0284c7", bg: "#f0f9ff", border: "#bae6fd" },
-    "램프": { name: "램프", items: 0, totalStock: 0, icon: "fa-mountain-sun", color: "#4f46e5", bg: "#eef2ff", border: "#c7d2fe" },
     B3: { name: "B3 구역", items: 0, totalStock: 0, icon: "fa-pallet", color: "#7c3aed", bg: "#f5f3ff", border: "#ddd6fe" },
     "미지정": { name: "위치 미지정", items: 0, totalStock: 0, icon: "fa-triangle-exclamation", color: "#d97706", bg: "#fffbeb", border: "#fde68a" }
   };
@@ -1227,12 +1226,9 @@ window.renderStockLocationDashboard = function() {
     stats.ALL.items++;
     stats.ALL.totalStock += qty;
 
-    if (loc === "미지정" || !loc) {
+    if (loc === "미지정" || !loc || loc.includes("램프")) {   // 매장 창고(램프) 구역은 없앰 → 미지정으로
       stats["미지정"].items++;
       stats["미지정"].totalStock += qty;
-    } else if (loc.includes("램프")) {
-      stats["램프"].items++;
-      stats["램프"].totalStock += qty;
     } else if (loc.includes("B1")) {
       stats.B1.items++;
       stats.B1.totalStock += qty;
@@ -1252,7 +1248,7 @@ window.renderStockLocationDashboard = function() {
   });
 
   const activeKey = window.currentStockLocationFilter || "ALL";
-  const zoneKeys = ["ALL", "B1", "B2", "램프", "B3", "미지정"];
+  const zoneKeys = ["ALL", "B1", "B2", "B3", "미지정"];
   Object.keys(stats).forEach(k => {
     if (!zoneKeys.includes(k)) zoneKeys.push(k);
   });
@@ -1317,7 +1313,6 @@ window.renderMenuLocationWidget = function() {
   const stats = {
     B1: { items: 0, qty: 0, color: "#2563eb", bg: "#eff6ff" },
     B2: { items: 0, qty: 0, color: "#0284c7", bg: "#f0f9ff" },
-    "램프": { items: 0, qty: 0, color: "#4f46e5", bg: "#eef2ff" },
     B3: { items: 0, qty: 0, color: "#7c3aed", bg: "#f5f3ff" },
     "미지정": { items: 0, qty: 0, color: "#d97706", bg: "#fffbeb" }
   };
@@ -1335,8 +1330,7 @@ window.renderMenuLocationWidget = function() {
       loc = item.location.trim();
     }
     const qty = Math.max(0, item.currentStock || 0);
-    if (loc === "미지정" || !loc) { stats["미지정"].items++; stats["미지정"].qty += qty; }
-    else if (loc.includes("램프")) { stats["램프"].items++; stats["램프"].qty += qty; }
+    if (loc === "미지정" || !loc || loc.includes("램프")) { stats["미지정"].items++; stats["미지정"].qty += qty; }
     else if (loc.includes("B1")) { stats.B1.items++; stats.B1.qty += qty; }
     else if (loc.includes("B2")) { stats.B2.items++; stats.B2.qty += qty; }
     else if (loc.includes("B3")) { stats.B3.items++; stats.B3.qty += qty; }
@@ -1356,10 +1350,6 @@ window.renderMenuLocationWidget = function() {
         <div onclick="filterStockByLocation('B2')" style="cursor:pointer; background:#f0f9ff; border:1px solid #bae6fd; border-radius:8px; padding:6px 8px; text-align:center;">
           <div style="font-size:11px; font-weight:900; color:#0284c7; display:flex; align-items:center; justify-content:center; gap:3px;"><i class="fa-solid fa-warehouse" style="font-size:10px;"></i>B2</div>
           <div style="font-size:13px; font-weight:900; color:#0f172a;">${stats.B2.qty}<span style="font-size:10px; font-weight:normal; color:#64748b;">개</span></div>
-        </div>
-        <div onclick="filterStockByLocation('램프')" style="cursor:pointer; background:#eef2ff; border:1px solid #c7d2fe; border-radius:8px; padding:6px 8px; text-align:center;">
-          <div style="font-size:11px; font-weight:900; color:#4f46e5; display:flex; align-items:center; justify-content:center; gap:3px;"><i class="fa-solid fa-mountain-sun" style="font-size:10px;"></i>램프</div>
-          <div style="font-size:13px; font-weight:900; color:#0f172a;">${stats["램프"].qty}<span style="font-size:10px; font-weight:normal; color:#64748b;">개</span></div>
         </div>
         <div onclick="filterStockByLocation('B3')" style="cursor:pointer; background:#f5f3ff; border:1px solid #ddd6fe; border-radius:8px; padding:6px 8px; text-align:center;">
           <div style="font-size:11px; font-weight:900; color:#7c3aed; display:flex; align-items:center; justify-content:center; gap:3px;"><i class="fa-solid fa-pallet" style="font-size:10px;"></i>B3</div>
@@ -1440,7 +1430,7 @@ window.renderStockLookup = function() {
   // Location filter
   if (window.currentStockLocationFilter && window.currentStockLocationFilter !== "ALL") {
     if (window.currentStockLocationFilter === "미지정") {
-      filteredList = filteredList.filter(item => !item.location || item.location === "미지정" || item.location.trim() === "");
+      filteredList = filteredList.filter(item => !item.location || item.location === "미지정" || item.location.trim() === "" || item.location.includes("램프"));
     } else if (window.currentStockLocationFilter === "램프") {
       filteredList = filteredList.filter(item => item.location && (item.location.includes("램프")));
     } else {
@@ -2294,7 +2284,7 @@ function isLocationMatch(itemLoc, targetZone) {
   if (targetZone === "전체") return true;
   const loc = (itemLoc || "미지정").trim();
   if (targetZone === "미지정") {
-    return !loc || loc === "미지정" || loc === "";
+    return !loc || loc === "미지정" || loc === "" || loc.includes("램프");   // 매장 창고(램프)는 없앤 구역 → 미지정으로
   }
   if (targetZone === "램프") {
     return loc.includes("램프");
@@ -2354,7 +2344,7 @@ window.renderPicklistZoneTabs = function() {
   pendingOrders.forEach(item => {
     const loc = getOrderItemLocation(item);
     if (loc.includes("램프")) {
-      zoneCounts["램프"]++;
+      zoneCounts["미지정"]++;
     } else if (loc.includes("B1")) {
       zoneCounts.B1++;
     } else if (loc.includes("B2")) {
@@ -2366,7 +2356,8 @@ window.renderPicklistZoneTabs = function() {
     }
   });
 
-  const zones = ["B1", "램프", "B2", "B3", "미지정", "전체"];   // 램프(=매장 창고)는 B1 바로 뒤
+  if (window.currentPicklistZone === "램프") window.currentPicklistZone = "B1";
+  const zones = ["B1", "B2", "B3", "미지정", "전체"];   // 매장 창고(램프) 구역 삭제 (2026-12-22)
   let html = "";
 
   zones.forEach(zone => {
@@ -3446,7 +3437,7 @@ window.setSingleLocation = function(artNo) {
   const btnContainer = document.getElementById("single-loc-quick-buttons");
   if (btnContainer) {
     // 빠른 구역 선택은 표준 창고 구역(B1, B2, 램프, B3)만 표시 (매장 제외)
-    const locList = ["B1", "B2", "램프", "B3"];
+    const locList = ["B1", "B2", "B3"];
     let btnHtml = "";
     locList.forEach(loc => {
       const isCurrent = (currentLoc === loc);
@@ -9026,7 +9017,6 @@ window.renderCycleCountingCards = function() {
           <div style="display:flex; gap:3px; align-items:center; flex-wrap:wrap;">
             <button type="button" onclick="applyCycleLocation('${item.cleanNo}', 'B1')" style="padding:2px 6px; font-size:10px; font-weight:700; border-radius:4px; border:1px solid ${item.location === 'B1' ? '#ea580c' : '#cbd5e1'}; background:${item.location === 'B1' ? '#fff7ed' : '#ffffff'}; color:${item.location === 'B1' ? '#c2410c' : '#475569'}; cursor:pointer;">B1</button>
             <button type="button" onclick="applyCycleLocation('${item.cleanNo}', 'B2')" style="padding:2px 6px; font-size:10px; font-weight:700; border-radius:4px; border:1px solid ${item.location === 'B2' ? '#ea580c' : '#cbd5e1'}; background:${item.location === 'B2' ? '#fff7ed' : '#ffffff'}; color:${item.location === 'B2' ? '#c2410c' : '#475569'}; cursor:pointer;">B2</button>
-            <button type="button" onclick="applyCycleLocation('${item.cleanNo}', '램프')" style="padding:2px 6px; font-size:10px; font-weight:700; border-radius:4px; border:1px solid ${item.location === '램프' ? '#ea580c' : '#cbd5e1'}; background:${item.location === '램프' ? '#fff7ed' : '#ffffff'}; color:${item.location === '램프' ? '#c2410c' : '#475569'}; cursor:pointer;">램프</button>
             <button type="button" onclick="applyCycleLocation('${item.cleanNo}', 'B3')" style="padding:2px 6px; font-size:10px; font-weight:700; border-radius:4px; border:1px solid ${item.location === 'B3' ? '#ea580c' : '#cbd5e1'}; background:${item.location === 'B3' ? '#fff7ed' : '#ffffff'}; color:${item.location === 'B3' ? '#c2410c' : '#475569'}; cursor:pointer;">B3</button>
             <button type="button" onclick="setSingleLocation('${item.cleanNo}')" style="padding:2px 6px; font-size:10px; font-weight:700; border-radius:4px; border:1px solid #94a3b8; background:#f8fafc; color:#334155; cursor:pointer;" title="직접 입력 또는 기타 구역"><i class="fa-solid fa-pen"></i> 직접</button>
           </div>

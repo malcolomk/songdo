@@ -381,7 +381,6 @@
               <input type="text" id="reg-location" placeholder="직접입력 또는 선택" class="input-control" style="font-size:12.5px; flex:1; min-width:60px; height:38px; padding:0 8px;">
               <button type="button" class="btn-secondary btn-loc-choice" onclick="toggleRegLocation('B1')">B1</button>
               <button type="button" class="btn-secondary btn-loc-choice" onclick="toggleRegLocation('B2')">B2</button>
-              <button type="button" class="btn-secondary btn-loc-choice" onclick="toggleRegLocation('램프')" style="padding:0 6px; font-size:11.5px;">램프</button>
               <button type="button" class="btn-secondary btn-loc-choice" onclick="toggleRegLocation('B3')">B3</button>
             </div>
           </div>
@@ -420,7 +419,7 @@
         </div>
       </div>
 
-      <!-- Realtime Warehouse Zone Dashboard (B1 / B2 / 램프 / B3 / 미지정 현황 카드) -->
+      <!-- Realtime Warehouse Zone Dashboard (B1 / B2 / B3 / 미지정 현황 카드) -->
       <div id="stock-location-dashboard" style="margin: 8px 0 10px 0;">
         <!-- Rendered dynamically by renderStockLocationDashboard() -->
       </div>
@@ -1563,7 +1562,6 @@
         <div class="loc-multi-select" id="bulk-loc-checkboxes" style="justify-content:flex-start; margin-bottom: 20px;">
           <label><input type="checkbox" value="B1"> B1</label>
           <label><input type="checkbox" value="B2"> B2</label>
-          <label><input type="checkbox" value="램프"> 램프</label>
           <label><input type="checkbox" value="B3"> B3</label>
         </div>
         <div style="display:flex; gap:10px;">
@@ -2073,7 +2071,6 @@
         <div id="single-loc-quick-buttons" style="display:flex; gap:8px; flex-wrap:wrap; margin-bottom: 16px;">
           <button type="button" class="btn-secondary" style="flex:1; min-width:65px; padding:12px; font-weight:bold; font-size:15px; background:#f1f5f9; color:#334155; border:1px solid #cbd5e1; border-radius:8px; cursor:pointer;" onclick="saveSingleLocation('B1')">B1</button>
           <button type="button" class="btn-secondary" style="flex:1; min-width:65px; padding:12px; font-weight:bold; font-size:15px; background:#f1f5f9; color:#334155; border:1px solid #cbd5e1; border-radius:8px; cursor:pointer;" onclick="saveSingleLocation('B2')">B2</button>
-          <button type="button" class="btn-secondary" style="flex:1; min-width:65px; padding:12px; font-weight:bold; font-size:15px; background:#f1f5f9; color:#334155; border:1px solid #cbd5e1; border-radius:8px; cursor:pointer;" onclick="saveSingleLocation('램프')">램프</button>
           <button type="button" class="btn-secondary" style="flex:1; min-width:65px; padding:12px; font-weight:bold; font-size:15px; background:#f1f5f9; color:#334155; border:1px solid #cbd5e1; border-radius:8px; cursor:pointer;" onclick="saveSingleLocation('B3')">B3</button>
         </div>
         <div style="border-top:1px dashed #cbd5e1; padding-top:14px; margin-top:10px;">
@@ -2594,7 +2591,6 @@
           <button type="button" class="btn-cycle-zone active" data-zone="ALL" onclick="setCycleZone('ALL', this)" style="padding:3px 8px; font-size:10.5px; font-weight:800; border-radius:6px; border:1px solid #ea580c; background:#ea580c; color:#fff; cursor:pointer;">전체</button>
           <button type="button" class="btn-cycle-zone" data-zone="B1" onclick="setCycleZone('B1', this)" style="padding:3px 8px; font-size:10.5px; font-weight:800; border-radius:6px; border:1px solid #fed7aa; background:#fff; color:#78350f; cursor:pointer;">B1</button>
           <button type="button" class="btn-cycle-zone" data-zone="B2" onclick="setCycleZone('B2', this)" style="padding:3px 8px; font-size:10.5px; font-weight:800; border-radius:6px; border:1px solid #fed7aa; background:#fff; color:#78350f; cursor:pointer;">B2</button>
-          <button type="button" class="btn-cycle-zone" data-zone="램프" onclick="setCycleZone('램프', this)" style="padding:3px 8px; font-size:10.5px; font-weight:800; border-radius:6px; border:1px solid #fed7aa; background:#fff; color:#78350f; cursor:pointer;">램프</button>
           <button type="button" class="btn-cycle-zone" data-zone="B3" onclick="setCycleZone('B3', this)" style="padding:3px 8px; font-size:10.5px; font-weight:800; border-radius:6px; border:1px solid #fed7aa; background:#fff; color:#78350f; cursor:pointer;">B3</button>
         </div>
         <button type="button" onclick="rollNewCycleCountItems()" style="background:#fff; border:1.5px solid #ea580c; color:#ea580c; font-size:11px; font-weight:800; padding:4px 9px; border-radius:6px; cursor:pointer; display:inline-flex; align-items:center; gap:4px; white-space:nowrap;">
@@ -2702,8 +2698,8 @@
 
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script src="audit.js?v=2.5.0"></script>
-  <script src="app.js?v=2.9.0"></script>
-  <script src="custom.js?v=2.6.14"></script>
+  <script src="app.js?v=2.9.1"></script>
+  <script src="custom.js?v=2.6.15"></script>
   
   <script>
     // Premium Wait List Override & Features
@@ -3179,7 +3175,7 @@
       // Location filter
       if (window.currentStockLocationFilter && window.currentStockLocationFilter !== "ALL") {
         if (window.currentStockLocationFilter === "미지정") {
-          filteredList = filteredList.filter(item => !item.location || item.location === "미지정" || item.location.trim() === "");
+          filteredList = filteredList.filter(item => !item.location || item.location === "미지정" || item.location.trim() === "" || item.location.includes("램프"));
         } else if (window.currentStockLocationFilter === "램프") {
           filteredList = filteredList.filter(item => item.location && (item.location.includes("램프") || item.location.includes("램프")));
         } else {
@@ -3713,12 +3709,12 @@
   </div>
   <script src="testbuy_l2.js?v=20261007"></script>
   <script src="testbuy.js?v=4.8.1"></script>
-  <script src="cyclecount.js?v=1.1.2"></script>
+  <script src="cyclecount.js?v=1.1.3"></script>
   <script src="storecheck.js?v=1.10.3"></script>
   <script src="urgentcheck.js?v=1.3.1"></script>
   <script src="perms.js?v=1.6.3"></script>
   <script src="freenote.js?v=2.0.4"></script>
-  <script src="enhance.js?v=2.26.2"></script>
+  <script src="enhance.js?v=2.26.3"></script>
   <script src="xmas.js?v=1.0.0"></script>
   <script src="store-theme.js?v=1.9.0"></script>
 </body>

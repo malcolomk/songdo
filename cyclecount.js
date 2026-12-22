@@ -325,7 +325,7 @@
         '<div class="cc-diff ' + (diff === 0 ? "ok" : "bad") + '" id="cc-diff">' + (diff === 0 ? '<i class="fa-solid fa-check"></i> 전산과 일치 (차이 0개)' : '<i class="fa-solid fa-triangle-exclamation"></i> 차이 ' + (diff > 0 ? "+" : "") + diff + '개 → 저장하면 ' + (diff > 0 ? "보정 입고" : "보정 출고") + ' ' + Math.abs(diff) + '개가 기록됩니다') + '</div>' +
       '</div>' +
       '<div class="cc-locbox"><div class="cc-loc-title"><i class="fa-solid fa-location-dot"></i> 위치가 다르면 바꿔 주세요</div><div class="cc-loc-btns">' +
-        ["B1", "B2", "램프", "B3"].map(function (z) { return '<button type="button" class="' + (s.location === z ? "active" : "") + '" onclick="CycleCount.changeLocation(\'' + z + '\')">' + z + '</button>'; }).join("") +
+        ["B1", "B2", "B3"].map(function (z) { return '<button type="button" class="' + (s.location === z ? "active" : "") + '" onclick="CycleCount.changeLocation(\'' + z + '\')">' + z + '</button>'; }).join("") +
       '</div></div>';
     renderFooter();
     loadThumbs();

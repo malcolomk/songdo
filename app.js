@@ -1715,7 +1715,7 @@ async function handleAddRegCart(bypassUnregisteredCheck = false, bypassNegativeS
   if (type === "입고" && (!locVal || locVal === "미지정")) {
     if (typeof playWarningBeep === 'function') playWarningBeep();
     if (typeof playWarningHaptic === 'function') playWarningHaptic();
-    showToast("입고 시 보관할 창고 구역(B1, B2, 램프, B3)을 선택해 주세요! 📍", "warning");
+    showToast("입고 시 보관할 창고 구역(B1, B2, B3)을 선택해 주세요! 📍", "warning");
     if (locInput) {
       locInput.style.border = "2px solid #ef4444";
       locInput.focus();
@@ -1783,7 +1783,7 @@ async function handleSingleRegSave() {
   if (type === "입고" && (!locVal || locVal === "미지정")) {
     if (typeof playWarningBeep === 'function') playWarningBeep();
     if (typeof playWarningHaptic === 'function') playWarningHaptic();
-    showToast("입고 시 보관할 창고 구역(B1, B2, 램프, B3)을 선택해 주세요! 📍", "warning");
+    showToast("입고 시 보관할 창고 구역(B1, B2, B3)을 선택해 주세요! 📍", "warning");
     if (locInput) {
       locInput.style.border = "2px solid #ef4444";
       locInput.focus();
