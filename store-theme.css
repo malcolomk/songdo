@@ -912,3 +912,5 @@ html.big-mode .fn-desc, html.big-mode .pl-meta, html.big-mode small { color: #37
 .bm-no { background: #fff; border: 1.5px solid #e5e7eb; color: #111; }
 .bm-yes { background: #111; border: 0; color: #fff; }
 #notice-modal, #guest-manual-modal, #manual-login-prompt-modal { display: none !important; }   /* 일주일마다 동의(서명) 창 끔 (2026-12-29) */
+/* 매장 입고: 제목 옆 [권한 관리][엑셀 추출][메뉴] 숨김 (2026-12-29) — 권한 관리는 메뉴 타일, 엑셀은 목록별 버튼 사용 */
+#tab-store-inbound #btn-si-access, #tab-store-inbound #btn-store-excel-export, #tab-store-inbound #btn-store-excel-export ~ .btn-secondary { display: none !important; }

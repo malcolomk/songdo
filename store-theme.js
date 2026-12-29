@@ -457,7 +457,10 @@
   function get(k) { try { return localStorage.getItem(k); } catch (e) { return null; } }
   function put(k, v) { try { localStorage.setItem(k, v); } catch (e) {} }
   function apply() {
-    var u = me(), on = !!u && !loginShown() && get(KEY + u) === "1";
+    var u = me();
+    // 민종 계정이 아니면 예전에 켜 둔 값이 남아 있어도 무시하고 지움 (테스트 때 jipar5에 켜진 값 정리)
+    if (u && TARGET.indexOf(u) < 0 && get(KEY + u) !== null) { try { localStorage.removeItem(KEY + u); } catch (e) {} }
+    var on = !!u && TARGET.indexOf(u) >= 0 && !loginShown() && get(KEY + u) === "1";
     document.documentElement.classList.toggle("big-mode", on);
   }
   window.BigMode = {
