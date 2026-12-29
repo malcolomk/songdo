@@ -420,12 +420,14 @@
     var admin = (document.getElementById("admin-role-badge") || {}).style; admin = admin && admin.display !== "none";
     var sig = document.getElementById("btn-sig-history"), sigOn = sig && sig.style.display !== "none";
     m.innerHTML = '<div class="hd-who"><b>' + (nameOf(id) || id) + (admin ? '<em>관리자</em>' : '') + '</b><span>' + id + '</span></div>' +
+      (window.BigMode && window.BigMode.targets.indexOf(id.toLowerCase()) >= 0 ? '<button type="button" data-a="big"><i class="fa-solid fa-magnifying-glass-plus"></i> 민종 모드 ' + (window.BigMode.isOn() ? '끄기' : '켜기') + '</button>' : '') +
       (sigOn ? '<button type="button" data-a="sig"><i class="fa-solid fa-clock-rotate-left"></i> 서명 히스토리</button>' : '') +
       '<button type="button" class="out" data-a="out"><i class="fa-solid fa-arrow-right-from-bracket"></i> 로그아웃</button>';
     Array.prototype.forEach.call(m.querySelectorAll("button"), function (x) {
       x.addEventListener("click", function (e) {
         e.stopPropagation(); m.classList.remove("open");
         if (x.dataset.a === "out" && typeof handleLogout === "function") handleLogout();
+        if (x.dataset.a === "big" && window.BigMode) window.BigMode.set(!window.BigMode.isOn());
         if (x.dataset.a === "sig" && typeof openSigHistoryModal === "function") openSigHistoryModal();
       });
     });
@@ -444,4 +446,59 @@
     if (b.textContent !== t) b.textContent = t;
   }
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", set); else set();
+})();
+
+// ===== 민종 모드: minjong 계정 로그인 시 '확대 화면' 사용 여부 묻기 (2026-12-29) =====
+(function () {
+  "use strict";
+  var TARGET = ["minjong"], KEY = "big_mode_", ASKED = "big_mode_asked_";
+  function me() { try { return String(window.currentUser || (typeof currentUser !== "undefined" ? currentUser : "") || sessionStorage.getItem("warehouse_current_user") || "").trim().toLowerCase(); } catch (e) { return ""; } }
+  function loginShown() { var l = document.querySelector(".login-overlay"); return l && l.classList.contains("active"); }
+  function get(k) { try { return localStorage.getItem(k); } catch (e) { return null; } }
+  function put(k, v) { try { localStorage.setItem(k, v); } catch (e) {} }
+  function apply() {
+    var u = me(), on = !!u && !loginShown() && get(KEY + u) === "1";
+    document.documentElement.classList.toggle("big-mode", on);
+  }
+  window.BigMode = {
+    targets: TARGET,
+    isOn: function () { return document.documentElement.classList.contains("big-mode"); },
+    set: function (on) { var u = me(); if (!u) return; put(KEY + u, on ? "1" : "0"); apply(); }
+  };
+  function ask(u) {
+    if (document.getElementById("bm-ask")) return;
+    var el = document.createElement("div"); el.id = "bm-ask"; el.className = "bm-ask";
+    el.innerHTML = '<div class="bm-box" role="dialog" aria-modal="true">' +
+      '<div class="bm-q">민종 모드를 원하십니까?</div>' +
+      '<div class="bm-btns"><button type="button" class="bm-no">아니오</button><button type="button" class="bm-yes">예</button></div></div>';
+    document.body.appendChild(el);
+    el.querySelector(".bm-yes").addEventListener("click", function () { window.BigMode.set(true); el.remove(); });
+    el.querySelector(".bm-no").addEventListener("click", function () { window.BigMode.set(false); el.remove(); });
+  }
+  function tick() {
+    apply();
+    var u = me(); if (!u || TARGET.indexOf(u) < 0 || loginShown()) return;
+    var k = ASKED + u; try { if (sessionStorage.getItem(k)) return; sessionStorage.setItem(k, "1"); } catch (e) {}
+    setTimeout(function () { ask(u); }, 600);
+  }
+  // 로그아웃하면 다음 로그인 때 다시 물어봄
+  document.addEventListener("click", function (e) {
+    if (e.target.closest && e.target.closest('.btn-logout, #hd-menu button.out')) { try { TARGET.forEach(function (t) { sessionStorage.removeItem(ASKED + t); }); } catch (x) {} }
+  }, true);
+  setInterval(tick, 800);
+  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", tick); else tick();
+})();
+
+// ===== 일주일마다 뜨던 '안내 확인 서명(동의)' 창 끄기 — 모든 계정 (2026-12-29) =====
+(function () {
+  function off() {
+    var f = function () {}; f.__off = true;
+    if (!window.checkNoticePopup || !window.checkNoticePopup.__off) window.checkNoticePopup = f;
+    if (!window.showManualLoginPrompt || !window.showManualLoginPrompt.__off) window.showManualLoginPrompt = f;   // 로그인 때 '매뉴얼 보시겠어요?(일주일 동안 보지 않기)' 창
+  }
+  off(); window.addEventListener("load", off);
+  setInterval(function () {
+    off();
+    ["notice-modal", "guest-manual-modal", "manual-login-prompt-modal"].forEach(function (id) { var m = document.getElementById(id); if (m && m.classList.contains("active")) m.classList.remove("active"); });
+  }, 500);
 })();

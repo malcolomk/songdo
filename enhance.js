@@ -1742,7 +1742,7 @@ window.closeDevNotice = function () {
 // · 로그인 화면이 떠 있거나, 탭이 숨겨지거나, '동작 줄이기' 설정이면 멈춤
 (function () {
   "use strict";
-  var ON = true;                       // false 로 바꾸면 눈 효과 끔
+  var ON = false;                      // 눈 효과 끔 (2026-12-29) — true 로 바꾸면 다시 켜짐
   var MAX = 46, cv, ctx, flakes = [], raf = 0, w = 0, h = 0, dpr = 1, last = 0;
   function reduce() { try { return window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches; } catch (e) { return false; } }
   function active() {
