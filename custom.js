@@ -1498,71 +1498,27 @@ window.renderStockLookup = function() {
       ? window.getProductLatestUpdateTime(item.artNo)
       : { text: "최근 기록 없음", exactTime: "-", relative: "", raw: null, action: "", user: "" };
 
+    const e = window.plEsc, nm = window.plSplitName(item.artName);
+    const unknownName = (item.artName.includes("알 수 없") || item.artName.includes("품목명 없") || item.artName.includes("신규") || item.artName.includes("기타") || item.artName === "");
+    const loc = item.location && item.location !== "미지정" ? (typeof window.zoneLabel === "function" ? window.zoneLabel(item.location) : item.location) : "미지정";
+    const upd = [updateInfo.text && updateInfo.text !== "최근 기록 없음" ? updateInfo.text : "", updateInfo.user, updateInfo.action].filter(Boolean).map(e).join(" · ");
     return `
-      <div class="${cardClass} stock-card-item" data-artno="${item.artNo}" style="display:flex; align-items:flex-start; padding:9px 10px; gap:8px; border-radius:10px; background:#ffffff; border:1px solid #e2e8f0; margin-bottom:8px; box-shadow:0 1px 3px rgba(0,0,0,0.02); transition:all 0.15s ease;">
-        <!-- Left: Checkbox & Product Image -->
-        <div style="display:flex; flex-direction:column; align-items:center; gap:4px; flex-shrink:0;">
-          <input type="checkbox" class="stock-checkbox" value="${item.artNo}" onchange="updateBulkSelection()" style="width:16px; height:16px; accent-color:#0058a3; cursor:pointer;">
-          ${getProductThumbHtml(item.artNo, item.artName, 44)}
+      <div class="${cardClass} fn-item pl-row pl-stock stock-card-item" data-artno="${item.artNo}">
+        <label class="pl-check"><input type="checkbox" class="stock-checkbox" value="${item.artNo}" onchange="updateBulkSelection()"></label>
+        <div class="pl-thumb">${getProductThumbHtml(item.artNo, item.artName, 56)}</div>
+        <div class="fn-info">
+          <div class="fn-title">${e(nm.title)}</div>
+          ${nm.desc ? `<div class="fn-desc">${e(nm.desc)}</div>` : ''}
+          ${unknownName ? `<button type="button" class="pl-btn pl-mini" onclick="openEditItemNameModal('${item.artNo}', '${item.artName.replace(/'/g, "\\'")}')"><i class="fa-solid fa-pen"></i> 이름 수정</button>` : ''}
+          <div class="fn-chips"><span class="fn-art">${e(window.plFmtArt(item.artNo))}</span><span class="fn-loc pl-loc${loc === "미지정" ? ' none' : ''}">${e(loc)}</span><button type="button" class="pl-btn pl-mini" onclick="setSingleLocation('${item.artNo}')">구역 변경</button></div>
+          <div class="pl-sub">${item.hfb ? `<span>HFB ${e(item.hfb)}</span>` : ''}${upd ? `<span><i class="fa-regular fa-clock"></i> ${upd}</span>` : ''}${typeof window.getCycleCheckedBadgeHtml === 'function' ? window.getCycleCheckedBadgeHtml(item.artNo) : ''}</div>
         </div>
-
-        <!-- Center & Main Details -->
-        <div style="flex:1; min-width:0; display:flex; flex-direction:column; gap:4px;">
-          <!-- Top Line: HFB + ArtNo + Status Badge -->
-          <div style="display:flex; align-items:center; justify-content:space-between; gap:6px;">
-            <div style="display:flex; align-items:center; gap:5px; flex-wrap:wrap;">
-              ${item.hfb ? `<span style="background:#eff6ff; color:#0284c7; font-size:10px; font-weight:800; padding:1px 5px; border-radius:4px; border:1px solid #bfdbfe;">${item.hfb}</span>` : ''}
-              <span class="ssc-artno" style="font-size:12px; font-weight:800; color:#334155; font-family:monospace;">${item.artNo}</span>
-            </div>
-            <span class="ssc-status ${statusClass}" style="font-size:10px; padding:1.5px 6px; border-radius:10px; font-weight:800; ${isNegative ? 'background:#faf5ff; color:#7e22ce; border:1px solid #e9d5ff;' : `background:${isOut ? '#fee2e2' : isLow ? '#fef3c7' : '#dcfce7'}; color:${isOut ? '#b91c1c' : isLow ? '#b45309' : '#15803d'}; border:1px solid ${isOut ? '#fca5a5' : isLow ? '#fde68a' : '#bbf7d0'};`} flex-shrink:0;">${statusText}</span>
-          </div>
-
-          <!-- Product Name & Stock Quantity -->
-          <div style="display:flex; align-items:flex-start; justify-content:space-between; gap:6px;">
-            <div style="font-size:13px; font-weight:800; color:#0f172a; line-height:1.3; word-break:keep-all; overflow-wrap:break-word; flex:1;">
-              ${item.artName}${(item.artName.includes("알 수 없") || item.artName.includes("품목명 없") || item.artName.includes("신규") || item.artName.includes("기타") || item.artName === "") ? `<button type="button" style="background:#f1f5f9; color:#475569; border:1px solid #cbd5e1; border-radius:4px; padding:2px 6px; font-size:10px; cursor:pointer; flex-shrink:0; margin-left:4px;" onclick="openEditItemNameModal('${item.artNo}', '${item.artName.replace(/'/g, "\\'")}')"><i class="fa-solid fa-pen"></i> 이름 수정</button>` : ""}
-            </div>
-            <div class="ssc-qty" style="display:flex; align-items:baseline; gap:2px; flex-shrink:0; text-align:right;">
-              <span class="ssc-num" style="font-size:19px; font-weight:900; line-height:1; color:${isNegative ? '#9333ea' : isOut ? '#ef4444' : isLow ? '#d97706' : '#0f172a'};">${item.currentStock}</span>
-              <span class="ssc-unit" style="font-size:11px; color:#64748b; font-weight:700;">개</span>
-            </div>
-          </div>
-
-          <!-- Product Update Date & Time & User ID Info -->
-          <div style="font-size:10.5px; color:#64748b; display:flex; align-items:center; gap:4px; flex-wrap:wrap; line-height:1.25;">
-            <span style="display:inline-flex; align-items:center; gap:3px; white-space:nowrap;">
-              <i class="fa-regular fa-clock" style="color:#0058a3; font-size:9.5px;"></i>
-              <span style="color:#64748b; font-weight:700; white-space:nowrap;">업데이트:</span>
-              <strong style="color:#334155; font-weight:700; white-space:nowrap;">${updateInfo.text}</strong>
-            </span>
-            ${typeof window.getCycleCheckedBadgeHtml === 'function' ? window.getCycleCheckedBadgeHtml(item.artNo) : ''}
-            ${updateInfo.user ? `
-              <span style="color:#cbd5e1;">·</span>
-              <span style="display:inline-flex; align-items:center; gap:2px; background:#f8fafc; color:#334155; font-size:9.5px; font-weight:700; padding:0 4px; border-radius:3px; border:1px solid #e2e8f0; white-space:nowrap;" title="작업자 ID">
-                <i class="fa-solid fa-user" style="color:#64748b; font-size:8px;"></i>
-                <strong style="color:#0f172a;">${updateInfo.user}</strong>
-              </span>
-            ` : ''}
-            ${updateInfo.action ? `
-              <span style="color:#cbd5e1;">·</span>
-              <span style="background:#f1f5f9; color:#475569; font-size:9.5px; font-weight:700; padding:0 4px; border-radius:3px; border:1px solid #e2e8f0; white-space:nowrap;">
-                ${updateInfo.action}
-              </span>
-            ` : ''}
-          </div>
-
-          <!-- Bottom Line: Location & Quick In/Out Action Buttons -->
-          <div style="display:flex; align-items:center; justify-content:space-between; gap:6px; flex-wrap:wrap; margin-top:2px;">
-            <div style="display:flex; align-items:center; gap:4px;">
-              <span style="background:#f8fafc; color:#475569; font-weight:700; font-size:10.5px; padding:2px 6px; border-radius:4px; display:inline-flex; align-items:center; gap:3px; border:1px solid #e2e8f0;">
-                <i class="fa-solid fa-location-dot" style="color:#0058a3; font-size:9px;"></i> 구역: ${item.location}
-              </span>
-              <button type="button" style="background:#eff6ff; color:#0058a3; border:1px solid #bfdbfe; font-size:9.5px; font-weight:800; padding:2px 5px; border-radius:4px; cursor:pointer;" onclick="setSingleLocation('${item.artNo}')">구역 변경</button>
-            </div>
-            <div class="ssc-quick-btns" style="display:flex; align-items:center; gap:4px; flex-shrink:0;">
-              <button type="button" class="btn-sm btn-quick-in" style="padding:3px 8px; font-size:11px; font-weight:800; border-radius:5px; background:#f0fdf4; color:#166534; border:1px solid #bbf7d0; cursor:pointer; white-space:nowrap; display:inline-flex; align-items:center; justify-content:center; line-height:1; height:24px; box-sizing:border-box;" onclick="quickActionRegister('${item.artNo}', '입고')">+ 입고</button>
-              <button type="button" class="btn-sm btn-quick-out" style="padding:3px 8px; font-size:11px; font-weight:800; border-radius:5px; background:#fff1f2; color:#9f1239; border:1px solid #fecdd3; cursor:pointer; white-space:nowrap; display:inline-flex; align-items:center; justify-content:center; line-height:1; height:24px; box-sizing:border-box;" onclick="quickActionRegister('${item.artNo}', '출고')">- 출고</button>
-            </div>
+        <div class="fn-right">
+          <div class="fn-qty pl-stockqty ${statusClass}"><small>재고</small><b>${item.currentStock}</b></div>
+          ${statusClass !== 'status-good' ? `<span class="pl-state ${statusClass}">${statusText}</span>` : ''}
+          <div class="fn-icons ssc-quick-btns">
+            <button type="button" class="pl-btn btn-quick-in" onclick="quickActionRegister('${item.artNo}', '입고')">+ 입고</button>
+            <button type="button" class="pl-btn btn-quick-out" onclick="quickActionRegister('${item.artNo}', '출고')">− 출고</button>
           </div>
         </div>
       </div>
@@ -2827,41 +2783,29 @@ function renderPicklistStockView(container, selectedZone, items) {
 
   filteredList.sort((a, b) => (a.location || "").localeCompare(b.location || "", "ko") || a.artNo.localeCompare(b.artNo));
 
+  const e = window.plEsc || (v => String(v == null ? "" : v));
   let html = `
-    <!-- Search & Bulk Pick Header -->
-    <div style="background:#ffffff; border:1px solid #e2e8f0; border-radius:12px; padding:10px 12px; margin-bottom:12px; display:flex; flex-direction:column; gap:8px;">
-      <div style="display:flex; gap:8px; align-items:center;">
-        <div style="position:relative; flex:1;">
-          <i class="fa-solid fa-magnifying-glass" style="position:absolute; left:12px; top:50%; transform:translateY(-50%); color:#94a3b8; font-size:13px;"></i>
-          <input type="text" id="picklist-stock-search-input" value="${window.picklistStockSearchQuery || ''}" placeholder="${window.zoneLabel(selectedZone)} 구역 품번 또는 품명 검색..." oninput="onPicklistStockSearch(this.value)" style="width:100%; padding:9px 12px 9px 34px; border:1.5px solid #cbd5e1; border-radius:8px; font-size:13px; font-weight:700; outline:none; box-sizing:border-box;">
-        </div>
-        ${searchQuery ? `<button type="button" onclick="clearPicklistStockSearch()" style="background:#f1f5f9; border:1px solid #cbd5e1; color:#64748b; border-radius:8px; padding:8px 12px; font-size:12px; font-weight:bold; cursor:pointer;">초기화</button>` : ''}
+    <div class="pk2-tools">
+      <div class="pk2-search">
+        <i class="fa-solid fa-magnifying-glass"></i>
+        <input type="text" id="picklist-stock-search-input" value="${e(window.picklistStockSearchQuery || '')}" placeholder="${e(window.zoneLabel(selectedZone))} 품번·품명 검색" oninput="onPicklistStockSearch(this.value)">
+        ${searchQuery ? `<button type="button" class="pk2-clear" onclick="clearPicklistStockSearch()" aria-label="지우기"><i class="fa-solid fa-xmark"></i></button>` : ''}
       </div>
-
-      <div style="display:flex; justify-content:space-between; align-items:center; padding-top:4px;">
-        <label style="font-size:12px; font-weight:800; color:#0058a3; cursor:pointer; display:flex; align-items:center; gap:5px; user-select:none;">
-          <input type="checkbox" id="picklist-stock-select-all" onclick="togglePicklistStockSelectAll(this.checked)" style="width:17px; height:17px; accent-color:#0058a3; cursor:pointer;">
-          전체 선택 (<span id="picklist-stock-selected-count">0</span>개)
-        </label>
-        <button type="button" id="btn-batch-stock-pick" onclick="batchDirectPickFromStock()" style="display:none; background:#2563eb; color:white; border:none; padding:6px 12px; border-radius:6px; font-size:12px; font-weight:900; cursor:pointer; box-shadow:0 2px 4px rgba(37,99,235,0.25);">
-          <i class="fa-solid fa-cart-flatbed"></i> 선택 항목 일괄 챙기기
-        </button>
+      <div class="pk2-bar">
+        <label class="pk2-all"><input type="checkbox" id="picklist-stock-select-all" onclick="togglePicklistStockSelectAll(this.checked)"> 전체 선택 <span class="pk2-cnt">(<span id="picklist-stock-selected-count">0</span>)</span></label>
+        <span class="pk2-total">${filteredList.length}종</span>
+        <button type="button" id="btn-batch-stock-pick" class="pl-btn pk2-batch" onclick="batchDirectPickFromStock()" style="display:none;"><i class="fa-solid fa-cart-flatbed"></i> 선택 일괄 챙기기</button>
       </div>
     </div>
   `;
 
   if (filteredList.length === 0) {
-    html += `
-      <div style="text-align:center; padding:40px 20px; background:#ffffff; border-radius:14px; border:1px dashed #cbd5e1;">
-        <i class="fa-solid fa-box-open" style="font-size:32px; color:#cbd5e1; margin-bottom:10px; display:block;"></i>
-        <p style="font-weight:700; color:#64748b; font-size:13px; margin:0;">${searchQuery ? '검색 조건에 맞는 재고 품목이 없습니다.' : selectedZone + ' 구역에 보유 재고가 없습니다.'}</p>
-      </div>
-    `;
+    html += `<div class="pk2-empty"><i class="fa-solid fa-box-open"></i><p>${searchQuery ? '검색 결과가 없어요' : e(window.zoneLabel(selectedZone)) + ' 구역에 재고가 없어요'}</p></div>`;
     container.innerHTML = html;
     return;
   }
 
-  html += `<div class="picklist-cards-list" style="display:flex; flex-direction:column; gap:10px;">`;
+  html += `<div class="picklist-cards-list pk2-list">`;
 
   filteredList.forEach(item => {
     let cleanNo = String(item.artNo || "").trim();
@@ -2869,70 +2813,33 @@ function renderPicklistStockView(container, selectedZone, items) {
       cleanNo = cleanNo.replace(/\D/g, '').padStart(8, '0');
     }
     const displayName = item.artName || "기타 품목";
+    const nm = window.plSplitName ? window.plSplitName(displayName) : { title: displayName, desc: "" };
     const currentStock = item.currentStock || 0;
-    const initialQty = 1;
+    const loc = window.zoneLabel(item.location || '미지정');
     const updateInfo = (typeof window.getProductLatestUpdateTime === "function")
       ? window.getProductLatestUpdateTime(cleanNo)
       : { text: "최근 기록 없음", action: "", user: "" };
+    const q = `document.getElementById('direct-pick-qty-${cleanNo}')`;
 
     html += `
-      <div class="stock-card-item" style="background:#ffffff; border:1px solid #e2e8f0; border-radius:14px; padding:10px 12px; box-shadow:0 1px 3px rgba(0,0,0,0.03); display:flex; gap:10px; align-items:flex-start;">
-        <!-- Left: Checkbox & Product Image -->
-        <div style="display:flex; flex-direction:column; align-items:center; gap:5px; flex-shrink:0;">
-          <input type="checkbox" class="picklist-stock-cb" data-artno="${cleanNo}" data-artname="${displayName.replace(/"/g, "&quot;")}" data-maxqty="${currentStock}" onchange="updatePicklistStockSelection()" style="width:17px; height:17px; accent-color:#0058a3; cursor:pointer;">
-          ${typeof getProductThumbHtml === 'function' ? getProductThumbHtml(cleanNo, displayName, 46) : ''}
+      <div class="stock-card-item fn-item pl-row pk2-row">
+        <label class="pl-check"><input type="checkbox" class="picklist-stock-cb" data-artno="${cleanNo}" data-artname="${e(displayName)}" data-maxqty="${currentStock}" onchange="updatePicklistStockSelection()"></label>
+        <div class="pl-thumb">${typeof getProductThumbHtml === 'function' ? getProductThumbHtml(cleanNo, displayName, 56) : ''}</div>
+        <div class="fn-info">
+          <div class="fn-title">${e(nm.title)}</div>
+          ${nm.desc ? `<div class="fn-desc">${e(nm.desc)}</div>` : ''}
+          <div class="fn-chips"><span class="fn-art">${e(window.plFmtArt ? window.plFmtArt(cleanNo) : cleanNo)}</span><span class="fn-loc pl-loc${loc === '미지정' ? ' none' : ''}">${e(loc)}</span><button type="button" class="pl-btn pl-mini" onclick="event.stopPropagation(); event.preventDefault(); setSingleLocation('${cleanNo}')">구역 변경</button></div>
         </div>
-
-        <!-- Center & Right -->
-        <div style="flex:1; min-width:0; display:flex; flex-direction:column; gap:4px;">
-          <div style="display:flex; align-items:center; justify-content:space-between; gap:6px;">
-            <div style="display:flex; align-items:center; gap:4px; flex-wrap:wrap;">
-              <span style="background:#f0f9ff; color:#0369a1; font-size:10.5px; font-weight:800; padding:2px 6px; border-radius:4px; border:1px solid #bae6fd;">
-                <i class="fa-solid fa-location-dot"></i> ${window.zoneLabel(item.location || '미지정')}
-              </span>
-              <button type="button" onclick="event.stopPropagation(); event.preventDefault(); setSingleLocation('${cleanNo}')" style="background:#eff6ff; color:#0058a3; border:1px solid #bfdbfe; font-size:9.5px; font-weight:800; padding:1px 5px; border-radius:4px; cursor:pointer;" title="구역/위치 변경">
-                <i class="fa-solid fa-pen-to-square"></i> 구역 변경
-              </button>
-              <span style="font-size:11.5px; font-weight:bold; color:#64748b; font-family:monospace;">${cleanNo}</span>
-            </div>
-            <span class="pk-stock"><small>현재 재고</small><b>${currentStock}</b><em>개</em></span>
+        <div class="fn-right"><div class="fn-qty pl-stockqty"><b>${currentStock}</b></div><div class="pk2-unit">재고</div></div>
+        <div class="pl-meta pk2-hist" onclick="if(window.openArtHistory) window.openArtHistory('${cleanNo}')">${typeof window.getCycleCheckedBadgeHtml === 'function' && window.getCycleCheckedBadgeHtml(cleanNo) ? `<span class="pk2-cyc" title="랜덤 체크 완료">${window.getCycleCheckedBadgeHtml(cleanNo)}</span>` : ''}<span class="pk2-time"><i class="fa-regular fa-clock"></i> ${e(updateInfo.text)}${updateInfo.user ? ` · ${e(updateInfo.user)}` : ''}</span></div>
+        <div class="pk2-foot">
+          <div class="pk2-step">
+            <button type="button" onclick="(function(i){i.value=Math.max(1,(parseInt(i.value,10)||1)-1)})(${q})" aria-label="빼기">−</button>
+            <input type="number" id="direct-pick-qty-${cleanNo}" class="pk-qty" value="1" min="1" max="${currentStock}" inputmode="numeric" onfocus="this.select()" aria-label="챙길 수량">
+            <button type="button" onclick="(function(i){i.value=Math.min(${currentStock},(parseInt(i.value,10)||0)+1)})(${q})" aria-label="더하기">+</button>
           </div>
-
-          <div style="font-size:13.5px; font-weight:900; color:#0f172a; line-height:1.3; word-break:keep-all; overflow-wrap:break-word;">
-            ${displayName}
-          </div>
-
-          <!-- Product Update Date & Time Info -->
-          <div style="font-size:11px; color:#64748b; display:flex; align-items:center; gap:5px; margin-top:2px; flex-wrap:wrap; line-height:1.3;">
-            <span style="display:inline-flex; align-items:center; gap:3px;">
-              <i class="fa-regular fa-clock" style="color:#0058a3; font-size:10px;"></i>
-              <span style="color:#64748b; font-weight:700;">업데이트:</span>
-              <strong style="color:#0f172a; font-weight:800;">${updateInfo.text}</strong>
-            </span>
-            ${typeof window.getCycleCheckedBadgeHtml === 'function' ? window.getCycleCheckedBadgeHtml(cleanNo) : ''}
-            ${updateInfo.user ? `
-              <span style="color:#cbd5e1;">·</span>
-              <span style="display:inline-flex; align-items:center; gap:3px; background:#f8fafc; color:#334155; font-size:10px; font-weight:700; padding:1px 5px; border-radius:4px; border:1px solid #e2e8f0;" title="작업자 ID">
-                <i class="fa-solid fa-user" style="color:#64748b; font-size:9.5px;"></i>
-                <strong style="color:#0f172a; font-weight:800;">${updateInfo.user}</strong>
-              </span>
-            ` : ''}
-            ${updateInfo.action ? `
-              <span style="color:#cbd5e1;">·</span>
-              <span style="background:#f1f5f9; color:#475569; font-size:10px; font-weight:700; padding:1px 5px; border-radius:4px; border:1px solid #e2e8f0;">
-                ${updateInfo.action}
-              </span>
-            ` : ''}
-          </div>
-
-          <!-- Bottom: 수량 입력(크게) · 최대 · 바로 챙기기 -->
-          <div class="pk-actions">
-            <input type="number" id="direct-pick-qty-${cleanNo}" class="pk-qty" value="${initialQty}" min="1" max="${currentStock}" inputmode="numeric" onfocus="this.select()" aria-label="챙길 수량">
-            <button type="button" class="pk-max" onclick="setDirectPickQtyMax('${cleanNo}', ${currentStock})">최대</button>
-            <button type="button" class="pk-go" onclick="handleDirectPickSubmit('${cleanNo}', '${displayName.replace(/'/g, "\\'")}')">
-              <i class="fa-solid fa-bolt"></i> 바로 챙기기
-            </button>
-          </div>
+          <button type="button" class="pl-btn pk2-max" onclick="setDirectPickQtyMax('${cleanNo}', ${currentStock})">최대</button>
+          <button type="button" class="pk2-go" onclick="handleDirectPickSubmit('${cleanNo}', '${displayName.replace(/\\/g, "\\\\").replace(/'/g, "\\'").replace(/"/g, "&quot;")}')">챙기기</button>
         </div>
       </div>
     `;
@@ -4874,6 +4781,17 @@ window.clearStoreInboundCart = function() {
 };
 
 // Render Cart
+// ===== 피킹 리스트 스타일 공통 (2026-12-29) =====
+window.plSplitName = function (full) {
+  var t = String(full || "").trim().split(/\s+/);
+  if (!t[0]) return { title: "(품명 없음)", desc: "" };
+  var n = (t[1] && /[가-힣]/.test(t[1])) ? 2 : 1;
+  if (t[n] === "N" || t[n] === "NN" || t[n] === "NNN") n++;
+  return { title: t.slice(0, n).join(" "), desc: t.slice(n).join(" ") };
+};
+window.plFmtArt = function (a) { var d = String(a || "").replace(/\D/g, ""); if (d && d.length <= 8) d = d.padStart(8, "0"); return d.length === 8 ? d.slice(0, 3) + "." + d.slice(3, 6) + "." + d.slice(6) : String(a || ""); };
+window.plEsc = function (v) { return String(v == null ? "" : v).replace(/[&<>"']/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]; }); };
+
 function renderStoreInboundCart() {
   const container = document.getElementById("store-inbound-cart-items");
   const saveSection = document.getElementById("store-inbound-save-section");
@@ -4921,25 +4839,26 @@ function renderStoreInboundCart() {
 
   let html = "";
   window.storeInboundCart.forEach((item, idx) => {
+    const nm = window.plSplitName(item.artName), e = window.plEsc;
+    const thumb = typeof getProductThumbHtml === 'function' ? getProductThumbHtml(item.artNo, item.artName, 56) : '';
     html += `
-      <div class="store-cart-item">
-        ${typeof getProductThumbHtml === 'function' ? getProductThumbHtml(item.artNo, item.artName, 42) : ''}
-        <div style="flex:1; min-width:0;">
-          <div style="display:flex; align-items:center; gap:4px; flex-wrap:wrap;">
-            <span style="font-size:12px; font-weight:900; color:#0058a3;">${item.artNo}</span>
-            <span style="font-size:9.5px; background:#f1f5f9; color:#475569; padding:1px 5px; border-radius:4px; font-weight:700;">${item.date || selectedDate}</span>
-            <span style="font-size:9.5px; color:#64748b;">${item.time || ''}</span>
-          </div>
-          <div class="sc-cart-name" style="font-size:12.5px; font-weight:800; color:#0f172a; line-height:1.35; word-break:keep-all;">${item.artName}</div>
+      <div class="fn-item pl-row pl-cart">
+        <div class="pl-thumb">${thumb}</div>
+        <div class="fn-info">
+          <div class="fn-title">${e(nm.title)}</div>
+          ${nm.desc ? `<div class="fn-desc">${e(nm.desc)}</div>` : ''}
+          <div class="fn-chips"><span class="fn-art">${e(window.plFmtArt(item.artNo))}</span><span class="pl-meta">${e(item.time || '')}</span></div>
         </div>
-        <div class="sc-cart-ctrls" style="display:flex; align-items:center; gap:3px; flex-shrink:0;">
-          <button type="button" class="mpq-btn" onclick="if(window.showBoxQty) window.showBoxQty('${item.artNo}', ${JSON.stringify(String(item.artName||'')).replace(/"/g,'&quot;')})" title="박스 수량 보기" aria-label="박스 수량 보기"><span class="mpq-q">?</span><span class="mpq-t">박스 수량</span></button>
-          <button type="button" onclick="adjustStoreCartItemQty(${idx}, -1)" style="width:26px; height:28px; border-radius:6px; border:1px solid #cbd5e1; background:#f8fafc; font-size:13px; font-weight:800; cursor:pointer; display:flex; align-items:center; justify-content:center;">-</button>
-          <input type="number" inputmode="numeric" pattern="[0-9]*" min="1" value="${item.qty}" onchange="setStoreCartItemQty(${idx}, this.value)" onfocus="this.select()" style="width:48px; height:28px; text-align:center; font-size:14px; font-weight:900; color:#0f172a; border:1.5px solid #cbd5e1; border-radius:6px; background:#ffffff; padding:0 2px; -moz-appearance:textfield;" title="수량 직접 입력">
-          <button type="button" onclick="adjustStoreCartItemQty(${idx}, 1)" style="width:26px; height:28px; border-radius:6px; border:1px solid #cbd5e1; background:#f8fafc; font-size:13px; font-weight:800; cursor:pointer; display:flex; align-items:center; justify-content:center;">+</button>
-          <button type="button" onclick="removeStoreInboundCartItem(${idx})" style="background:none; border:none; color:#94a3b8; font-size:14px; cursor:pointer; padding:2px 4px; margin-left:2px;" title="삭제">
-            <i class="fa-solid fa-xmark"></i>
-          </button>
+        <div class="fn-right">
+          <div class="pl-step">
+            <button type="button" onclick="adjustStoreCartItemQty(${idx}, -1)" aria-label="빼기">−</button>
+            <input type="number" inputmode="numeric" pattern="[0-9]*" min="1" value="${item.qty}" onchange="setStoreCartItemQty(${idx}, this.value)" onfocus="this.select()">
+            <button type="button" onclick="adjustStoreCartItemQty(${idx}, 1)" aria-label="더하기">+</button>
+          </div>
+          <div class="fn-icons">
+            <button type="button" class="pl-btn" onclick="if(window.showBoxQty) window.showBoxQty('${item.artNo}', ${JSON.stringify(String(item.artName||'')).replace(/"/g,'&quot;')})">박스 수량</button>
+            <button type="button" class="pl-btn pl-del" onclick="removeStoreInboundCartItem(${idx})" aria-label="빼기"><i class="fa-solid fa-xmark"></i></button>
+          </div>
         </div>
       </div>
     `;
@@ -5006,23 +4925,19 @@ window.renderStoreInboundSavedList = function() {
     const user = log.user || "매장";
     const timeStr = log.time || (log.created_at ? new Date(log.created_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : "");
 
+    const nm = window.plSplitName(artName), e = window.plEsc;
+    const thumb = typeof getProductThumbHtml === 'function' ? getProductThumbHtml(cleanNo, artName, 56) : '';
     html += `
-      <div class="store-saved-item" id="store-saved-${log.id}">
-        ${typeof getProductThumbHtml === 'function' ? getProductThumbHtml(cleanNo, artName, 40) : ''}
-        <div style="flex:1; min-width:0;">
-          <div style="display:flex; align-items:center; gap:5px;">
-            <span style="font-size:12px; font-weight:900; color:#0058a3;">${cleanNo}</span>
-            <span style="font-size:9.5px; color:#64748b;">${timeStr} · ${user}</span>
-          </div>
-          <div style="font-size:11.5px; font-weight:800; color:#0f172a; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">${artName}</div>
+      <div class="fn-item pl-row pl-saved" id="store-saved-${log.id}">
+        <div class="pl-thumb">${thumb}</div>
+        <div class="fn-info">
+          <div class="fn-title">${e(nm.title)}</div>
+          ${nm.desc ? `<div class="fn-desc">${e(nm.desc)}</div>` : ''}
+          <div class="fn-chips"><span class="fn-art">${e(window.plFmtArt(cleanNo))}</span><span class="pl-meta">${e(timeStr)} · ${e(user)}</span></div>
         </div>
-        <div style="display:flex; align-items:center; gap:6px; flex-shrink:0;">
-          <span style="font-size:12.5px; font-weight:900; color:#107c41; background:#ecfdf5; border:1px solid #a7f3d0; padding:2px 8px; border-radius:6px;">
-            ${qty}개
-          </span>
-          <button type="button" onclick="deleteStoreInboundLog('${log.id}')" style="background:none; border:none; color:#94a3b8; font-size:13px; cursor:pointer; padding:3px;" title="이 입고 기록 삭제">
-            <i class="fa-solid fa-trash-can"></i>
-          </button>
+        <div class="fn-right">
+          <div class="fn-qty"><small>수량</small><b>${qty}</b></div>
+          <div class="fn-icons"><button type="button" class="pl-btn pl-del" onclick="deleteStoreInboundLog('${log.id}')" title="이 입고 기록 삭제" aria-label="삭제"><i class="fa-solid fa-trash-can"></i></button></div>
         </div>
       </div>
     `;

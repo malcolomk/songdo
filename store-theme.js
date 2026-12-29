@@ -172,13 +172,31 @@
   }
 
   // 겨울 눈사람 (11~2월) · 인사말과 순위 박스 사이
+  // 새해: 12/26 ~ 2/28 은 눈사람 대신 움직이는 '2027' + 붉은 양 (2027 정미년 · 붉은 양의 해)
+  function newYearHtml() {
+    var d = new Date(), y = d.getMonth() === 11 ? d.getFullYear() + 1 : d.getFullYear();
+    var digits = String(y).split("").map(function (c, i) { return '<span class="ny-d" style="animation-delay:' + (i * 0.12) + 's">' + c + '</span>'; }).join("");
+    var sheep = y === 2027 ? '<div class="ny-sheep-wrap"><span class="ny-sheep-img" role="img" aria-label="붉은 양"></span><i class="ny-shadow2"></i></div>' : '';
+    return '<div class="st-snowman ny" aria-hidden="true">' +
+      '<i class="ny-fw f1"></i><i class="ny-fw f2"></i><i class="ny-fw f3"></i>' +
+      '<i class="ny-cf c1"></i><i class="ny-cf c2"></i><i class="ny-cf c3"></i><i class="ny-cf c4"></i><i class="ny-cf c5"></i><i class="ny-cf c6"></i>' +
+      (function () {
+        var t0 = new Date(d.getFullYear(), d.getMonth(), d.getDate()), ny = new Date(y, 0, 1);
+        var left = Math.round((ny - t0) / 86400000);
+        return '<div class="ny-dday' + (left <= 0 ? ' on' : '') + '">' + (left > 0 ? 'D-' + left : 'Happy New Year!') + '</div>';
+      })() +
+      '<div class="ny-year">' + digits + '</div>' + sheep +
+      (y === 2027 ? '<div class="ny-cap">붉은 양의 해</div>' : '') +
+    '</div>';
+  }
   function snowmanHtml() {
-    var m = new Date().getMonth(); if (m > 1 && m < 10) return "";
+    var nd = new Date(), nm = nd.getMonth(), dd = nd.getDate();
+    if ((nm === 11 && dd >= 26) || nm === 0 || nm === 1) return newYearHtml();
+    var m = nm; if (m > 1 && m < 10) return "";
     // 슬픈데 킹받는 눈사람: 폭포 눈물 + 콧물 풍선 + 삐죽 떨리는 입 + 머리 위 먹구름 + 흐느끼며 들썩
     return '<div class="st-snowman sd" aria-hidden="true">' +
       '<i class="st-sf f1"></i><i class="st-sf f2"></i><i class="st-sf f4"></i>' +
       '<div class="st-sm-cloud"><span></span><i class="r1"></i><i class="r2"></i><i class="r3"></i></div>' +
-      '<div class="st-sm-bubble">성희,선미<br>보고 싶따 ㅜㅜ</div>' +
       '<svg viewBox="0 0 80 100" class="st-sm-body">' +
         '<defs><radialGradient id="stSmShade" cx="35%" cy="30%" r="75%"><stop offset="60%" stop-color="#fff" stop-opacity="0"/><stop offset="100%" stop-color="#93c5fd" stop-opacity=".55"/></radialGradient></defs>' +
         '<ellipse cx="40" cy="95" rx="24" ry="4" fill="rgba(0,0,0,.2)"/>' +
@@ -254,4 +272,176 @@
     });
   }
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", start); else start();
+})();
+
+// ===== 재고 조회: 시계(기록 줄)를 누르면 그 제품의 전체 입출고 기록 (2026-12-29) =====
+(function () {
+  "use strict";
+  function esc(v) { return String(v == null ? "" : v).replace(/[&<>"']/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]; }); }
+  function pad8(v) { var d = String(v || "").replace(/\D/g, ""); return d && d.length <= 8 ? d.padStart(8, "0") : d; }
+  function whenOf(l) { var t = l.created_at || l.createdAt || (l.date ? (l.time && /^\d/.test(l.time) ? l.date + "T" + l.time : l.date) : null); var d = t ? new Date(t) : null; return d && !isNaN(d) ? d : null; }
+  function fmtWhen(d, l) {
+    if (!d) return esc(l.date || "-");
+    var w = "일월화수목금토"[d.getDay()], hasTime = !!(l.created_at || l.createdAt || l.time);
+    return (d.getFullYear() !== new Date().getFullYear() ? d.getFullYear() + "." : "") + (d.getMonth() + 1) + "/" + d.getDate() + "(" + w + ")" +
+      (hasTime ? " " + String(d.getHours()).padStart(2, "0") + ":" + String(d.getMinutes()).padStart(2, "0") : "");
+  }
+  function sign(type) { return /출고|판매|폐기|이동출/.test(type || "") ? -1 : 1; }
+  function sheet() {
+    var el = document.getElementById("ah-sheet"); if (el) return el;
+    el = document.createElement("div"); el.id = "ah-sheet"; el.className = "tb-sheet-backdrop";
+    el.innerHTML = '<div class="tb-sheet ah-box" role="dialog" aria-modal="true"><div class="tb-sheet-top"><span class="tb-sheet-step ah-step"><i class="fa-regular fa-clock"></i> 전체 입출고 기록</span>' +
+      '<button type="button" class="tb-sheet-close" aria-label="닫기"><i class="fa-solid fa-xmark"></i></button></div><div class="tb-sheet-scroll" id="ah-body"></div></div>';
+    el.addEventListener("click", function (e) { if (e.target === el || e.target.closest(".tb-sheet-close")) close(); });
+    document.body.appendChild(el); return el;
+  }
+  function close() { var el = document.getElementById("ah-sheet"); if (el) el.classList.remove("active"); document.body.classList.remove("tb-sheet-open"); }
+  function open(art) {
+    var k = pad8(art), logs = (typeof historyLogs !== "undefined" && Array.isArray(historyLogs)) ? historyLogs : [];
+    var rows = logs.filter(function (l) { return pad8(l.artNo || l.artno) === k; }).map(function (l) { return { l: l, d: whenOf(l) }; });
+    rows.sort(function (a, b) { return (a.d ? a.d.getTime() : 0) - (b.d ? b.d.getTime() : 0); });
+    var bal = 0, tin = 0, tout = 0;
+    rows.forEach(function (r) { var q = Number(r.l.qty) || 0, s = sign(r.l.type); bal += s * q; r.bal = bal; if (s > 0) tin += q; else tout += q; });
+    rows.reverse();
+    var cat = (typeof masterCatalog !== "undefined" && Array.isArray(masterCatalog)) ? masterCatalog : [];
+    var m = cat.find(function (x) { return pad8(x.artNo || x.artno) === k; }) || {};
+    var name = m.artName || m.artname || (rows[0] && rows[0].l.artName) || "";
+    var nm = window.plSplitName ? window.plSplitName(name) : { title: name, desc: "" };
+    var loc = m.location && m.location !== "미지정" ? m.location : "미지정";
+    var thumb = typeof getProductThumbHtml === "function" ? getProductThumbHtml(k, name, 56) : "";
+    var el = sheet();
+    el.querySelector("#ah-body").innerHTML =
+      '<div class="fn-item pl-row ah-head"><div class="pl-thumb">' + thumb + '</div><div class="fn-info"><div class="fn-title">' + esc(nm.title) + '</div>' +
+        (nm.desc ? '<div class="fn-desc">' + esc(nm.desc) + '</div>' : '') +
+        '<div class="fn-chips"><span class="fn-art">' + esc(window.plFmtArt ? window.plFmtArt(k) : k) + '</span><span class="fn-loc pl-loc' + (loc === "미지정" ? " none" : "") + '">' + esc(loc) + '</span></div></div></div>' +
+      '<div class="ah-sum"><div><b>' + tin + '</b><small>총 입고</small></div><div><b>' + tout + '</b><small>총 출고</small></div><div class="' + (bal < 0 ? 'neg' : '') + '"><b>' + bal + '</b><small>현재 재고</small></div><div><b>' + rows.length + '</b><small>기록</small></div></div>' +
+      (rows.length ? '<div class="ah-list">' + rows.map(function (r) {
+        var l = r.l, s = sign(l.type), extra = [l.memo, l.note, l.reason, l.location && l.location !== loc ? "구역 " + l.location : ""].filter(Boolean).map(esc).join(" · ");
+        return '<div class="ah-row"><span class="ah-type ' + (s > 0 ? 'in' : 'out') + '">' + esc(l.type || (s > 0 ? "입고" : "출고")) + '</span>' +
+          '<div class="ah-mid"><div class="ah-when">' + fmtWhen(r.d, l) + '</div><div class="ah-who">' + esc(l.user || "-") + (extra ? ' · ' + extra : '') + '</div></div>' +
+          '<div class="ah-qty ' + (s > 0 ? 'in' : 'out') + '">' + (s > 0 ? '+' : '−') + (Number(l.qty) || 0) + '</div><div class="ah-bal">' + r.bal + '</div></div>';
+      }).join("") + '</div>' : '<div class="tb-empty">이 제품의 입출고 기록이 아직 없어요.</div>');
+    el.classList.add("active"); document.body.classList.add("tb-sheet-open");
+    if (typeof loadProductThumbnails === "function") { try { loadProductThumbnails(); } catch (e) {} }
+  }
+  window.openArtHistory = open;
+  document.addEventListener("click", function (e) {
+    var sub = e.target.closest("#stock-cards-container .pl-sub"); if (!sub) return;
+    var card = sub.closest("[data-artno]"); if (card) { e.preventDefault(); open(card.getAttribute("data-artno")); }
+  });
+  document.addEventListener("keydown", function (e) { if (e.key === "Escape") close(); });
+})();
+
+// ===== 입출고 기록: 필터는 접어두고 [필터] 버튼으로 펼치기 (2026-12-29) =====
+(function () {
+  "use strict";
+  var open = false;
+  function active() {
+    var g = function (id) { var el = document.getElementById(id); return el ? el.value : ""; };
+    return !!(g("filter-start-date") || g("filter-end-date") || (g("filter-type") && g("filter-type") !== "ALL") || (g("filter-article") && g("filter-article") !== "ALL"));
+  }
+  function paint() {
+    var panel = document.querySelector("#tab-history .filter-panel"), btn = document.getElementById("hs-filter-tog"); if (!panel || !btn) return;
+    panel.classList.toggle("hs-closed", !open);
+    btn.classList.toggle("on", open); btn.classList.toggle("act", active());
+    btn.innerHTML = '<i class="fa-solid fa-sliders"></i> 필터' + (active() ? '<span class="hs-dot"></span>' : '') + ' <i class="fa-solid fa-chevron-' + (open ? 'up' : 'down') + ' hs-chev"></i>';
+  }
+  function setup() {
+    var wrap = document.getElementById("excel-export-wrapper"); if (!wrap || document.getElementById("hs-filter-tog")) return;
+    var box = document.createElement("div"); box.className = "hs-head-btns";
+    wrap.parentNode.insertBefore(box, wrap); box.appendChild(wrap);
+    var btn = document.createElement("button"); btn.type = "button"; btn.id = "hs-filter-tog"; btn.className = "hs-filter-tog";
+    btn.addEventListener("click", function () { open = !open; paint(); });
+    box.insertBefore(btn, wrap);
+    var xb = document.getElementById("btn-excel-export"); if (xb) xb.innerHTML = '<i class="fa-solid fa-file-excel"></i> 엑셀';
+    var panel = document.querySelector("#tab-history .filter-panel");
+    if (panel) panel.addEventListener("change", paint);
+    paint();
+  }
+  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", setup); else setup();
+  setInterval(function () { setup(); var t = document.getElementById("tab-history"); if (t && t.classList.contains("active")) paint(); }, 800);
+})();
+
+// ===== 창고 챙기기: 어제 구역별 출고 대시보드 (입출고 기록과 같은 모양) (2026-12-29) =====
+(function () {
+  "use strict";
+  var last = "";
+  function ymd(d) { return d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0"); }
+  function pad8(v) { return String(v || "").replace(/\D/g, "").padStart(8, "0"); }
+  function zoneOf(loc) { loc = String(loc || ""); return loc.indexOf("B1") >= 0 ? "B1" : loc.indexOf("B2") >= 0 ? "B2" : loc.indexOf("B3") >= 0 ? "B3" : "미지정"; }
+  function render() {
+    var tab = document.getElementById("tab-picklist"); if (!tab || !tab.classList.contains("active")) return;
+    var tabs = document.getElementById("picklist-zone-tabs"); if (!tabs) return;
+    var box = document.getElementById("pk-zone-out");
+    if (!box) { box = document.createElement("div"); box.id = "pk-zone-out"; box.className = "hs-zone-out"; tabs.parentNode.insertBefore(box, tabs); }
+    var logs = (typeof historyLogs !== "undefined" && Array.isArray(historyLogs)) ? historyLogs : [];
+    var y = new Date(); y.setDate(y.getDate() - 1); var yd = ymd(y);
+    var outs = logs.filter(function (l) { return l && l.type === "출고" && String(l.date || "").slice(0, 10) === yd; });
+    var cat = (typeof masterCatalog !== "undefined" && Array.isArray(masterCatalog)) ? masterCatalog : [];
+    var sig = yd + "|" + outs.length + "|" + logs.length + "|" + cat.length; if (sig === last && box.innerHTML) return; last = sig;
+    var locMap = {}; cat.forEach(function (m) { locMap[pad8(m.artNo || m.artno)] = m.location; });
+    var Z = ["B1", "B2", "B3", "미지정"], agg = {}; Z.forEach(function (z) { agg[z] = { q: 0, n: 0 }; });
+    outs.forEach(function (l) {
+      var z = zoneOf(l.location && l.location !== "미지정" ? l.location : locMap[pad8(l.artNo || l.artno)]);
+      agg[z].q += Number(l.qty) || 0; agg[z].n++;
+    });
+    var max = Math.max.apply(null, [1].concat(Z.map(function (z) { return agg[z].n; })));
+    box.innerHTML = '<div class="hz-head"><b>어제 구역별 출고 <span class="hz-date">' + (y.getMonth() + 1) + '/' + y.getDate() + '</span></b><span>제품의 지금 위치 기준</span></div><div class="hz-grid">' + Z.map(function (z) {
+      return '<div class="hz-cell' + (z === "미지정" ? " none" : "") + '"><div class="hz-z">' + z + '</div><div class="hz-q">' + agg[z].n.toLocaleString() + '<small>건</small></div><div class="hz-n">' + agg[z].q.toLocaleString() + '개</div><div class="hz-bar"><i style="width:' + Math.round(agg[z].n / max * 100) + '%"></i></div></div>';
+    }).join("") + '</div>';
+  }
+  setInterval(render, 700);
+})();
+
+// ===== 상단 헤더 A안: 아이디 → 이름 동그라미, 누르면 메뉴(로그아웃 등) (2026-12-29) =====
+(function () {
+  "use strict";
+  function nameOf(id) { try { if (typeof USER_ID_NAMES !== "undefined" && USER_ID_NAMES[id]) return USER_ID_NAMES[id]; } catch (e) {} return ""; }
+  function ini(id) { var n = nameOf(id); if (n) return n.replace(/\s/g, "").slice(-2); return String(id || "?").replace(/[^a-z]/gi, "").slice(0, 2).toUpperCase() || "?"; }
+  function setup() {
+    var b = document.getElementById("user-profile-badge"); if (!b) return;
+    var id = ((document.getElementById("current-user-name") || {}).textContent || "").trim();
+    var s = b.querySelector(".hd-ini");
+    if (!s) {
+      s = document.createElement("span"); s.className = "hd-ini"; b.insertBefore(s, b.firstChild);
+      var m = document.getElementById("hd-menu") || document.createElement("div"); m.className = "hd-menu"; m.id = "hd-menu"; document.body.appendChild(m);
+      b.addEventListener("click", function (e) {
+        e.stopPropagation(); build();
+        var r = b.getBoundingClientRect(); m.style.top = (r.bottom + 8) + "px"; m.style.right = Math.max(8, window.innerWidth - r.right) + "px";
+        m.classList.toggle("open");
+      });
+      document.addEventListener("click", function (e) { if (!e.target.closest("#user-profile-badge") && !e.target.closest("#hd-menu")) m.classList.remove("open"); });
+    }
+    var t = ini(id); if (s.textContent !== t) s.textContent = t;
+  }
+  function build() {
+    var m = document.getElementById("hd-menu"); if (!m) return;
+    var id = ((document.getElementById("current-user-name") || {}).textContent || "").trim();
+    var admin = (document.getElementById("admin-role-badge") || {}).style; admin = admin && admin.display !== "none";
+    var sig = document.getElementById("btn-sig-history"), sigOn = sig && sig.style.display !== "none";
+    m.innerHTML = '<div class="hd-who"><b>' + (nameOf(id) || id) + (admin ? '<em>관리자</em>' : '') + '</b><span>' + id + '</span></div>' +
+      (sigOn ? '<button type="button" data-a="sig"><i class="fa-solid fa-clock-rotate-left"></i> 서명 히스토리</button>' : '') +
+      '<button type="button" class="out" data-a="out"><i class="fa-solid fa-arrow-right-from-bracket"></i> 로그아웃</button>';
+    Array.prototype.forEach.call(m.querySelectorAll("button"), function (x) {
+      x.addEventListener("click", function (e) {
+        e.stopPropagation(); m.classList.remove("open");
+        if (x.dataset.a === "out" && typeof handleLogout === "function") handleLogout();
+        if (x.dataset.a === "sig" && typeof openSigHistoryModal === "function") openSigHistoryModal();
+      });
+    });
+  }
+  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", setup); else setup();
+  setInterval(setup, 1000);
+})();
+
+// ===== 로그인 배지: 'Merry Christmas' → 새해 디데이 (2026-12-29) =====
+(function () {
+  function set() {
+    var b = document.querySelector(".login-brand .autumn-edition-badge"); if (!b) return;
+    var d = new Date(), m = d.getMonth(), t = "";
+    if (m === 11 && d.getDate() >= 26) { var left = Math.round((new Date(d.getFullYear() + 1, 0, 1) - new Date(d.getFullYear(), m, d.getDate())) / 86400000); t = (d.getFullYear() + 1) + " · D-" + left; }
+    else if (m <= 1) t = "Happy New Year " + d.getFullYear();
+    if (b.textContent !== t) b.textContent = t;
+  }
+  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", set); else set();
 })();

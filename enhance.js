@@ -654,8 +654,10 @@ window.closeDevNotice = function () {
       ? (t === "출고" ? '<span class="rp-loc out"><i class="fa-solid fa-location-dot"></i> ' + esc(p.location) + ' 구역에서 챙기세요</span>'
                      : '<span class="rp-loc"><i class="fa-solid fa-location-dot"></i> 지금 위치 ' + esc(p.location) + '</span><span class="rp-hint">저장할 때 구역을 골라요</span>')
       : '<span class="rp-loc none"><i class="fa-solid fa-triangle-exclamation"></i> 위치 미지정</span>' + (t === "입고" ? '<span class="rp-hint">저장할 때 구역을 골라요</span>' : '');
-    card.innerHTML = '<div class="rp-thumb">' + thumb(p.artNo, p.artName, 60) + '</div><div class="rp-body"><div class="rp-name">' + esc(p.artName) + '</div>' +
-      '<div class="rp-no">' + esc(p.artNo) + '</div><div class="rp-locs">' + locHtml + '</div></div>';
+    var nm = window.plSplitName ? window.plSplitName(p.artName) : { title: p.artName, desc: "" };
+    card.innerHTML = '<div class="pl-thumb rp-thumb">' + thumb(p.artNo, p.artName, 56) + '</div><div class="fn-info rp-body"><div class="fn-title">' + esc(nm.title) + '</div>' +
+      (nm.desc ? '<div class="fn-desc">' + esc(nm.desc) + '</div>' : '') +
+      '<div class="fn-chips"><span class="fn-art">' + esc(window.plFmtArt ? window.plFmtArt(p.artNo) : p.artNo) + '</span></div><div class="rp-locs">' + locHtml + '</div></div>';
     loadThumbs();
   }
 
@@ -681,14 +683,18 @@ window.closeDevNotice = function () {
     if (!me() || !list.length) { box.innerHTML = ""; return; }
     var t = today();
     box.innerHTML = '<div class="rr-head"><span><i class="fa-solid fa-clock-rotate-left"></i> 내 최근 등록</span><small>오늘 기록은 바로 취소할 수 있어요</small></div>' +
-      list.map(function (l) {
+      '<div class="rr-list">' + list.map(function (l) {
         var no = pad8(l.artNo || l.artno), name = l.artName || (typeof masterCatalogMap !== "undefined" && masterCatalogMap ? masterCatalogMap.get(no) : "") || "기타 품목";
         var isIn = l.type === "입고", canUndo = String(l.date) === t;
-        return '<div class="rr-row">' + '<span class="rr-type ' + (isIn ? "in" : "out") + '">' + esc(l.type) + '</span>' +
-          '<div class="rr-body"><div class="rr-name">' + esc(name) + '</div><div class="rr-meta">' + esc(no) + ' · ' + esc(fmtTime(l)) + (String(l.date) !== t ? ' · ' + esc(l.date) : '') + '</div></div>' +
-          '<b class="rr-qty ' + (isIn ? "in" : "out") + '">' + (isIn ? "+" : "−") + esc(l.qty) + '</b>' +
-          (canUndo ? '<button type="button" class="rr-undo" data-id="' + esc(l.id) + '">취소</button>' : '') + '</div>';
-      }).join("");
+        var nm = window.plSplitName ? window.plSplitName(name) : { title: name, desc: "" };
+        var thumb = typeof getProductThumbHtml === "function" ? getProductThumbHtml(no, name, 44) : "";
+        return '<div class="fn-item pl-row rr-pl">' + '<div class="pl-thumb">' + thumb + '</div>' +
+          '<div class="fn-info"><div class="fn-title">' + esc(nm.title) + '</div>' + (nm.desc ? '<div class="fn-desc">' + esc(nm.desc) + '</div>' : '') +
+            '<div class="fn-chips"><span class="fn-art">' + esc(window.plFmtArt ? window.plFmtArt(no) : no) + '</span><span class="pl-meta">' + (function () { var ft = String(fmtTime(l) || ""), md = String(l.date || "").slice(5).replace("-", "/"); if (!ft || ft.indexOf(String(l.date)) !== -1) return esc(md); return esc(ft) + (String(l.date) !== t && ft.indexOf(md) === -1 ? ' · ' + esc(md) : ''); })() + '</span></div></div>' +
+          '<div class="fn-right"><div class="rr-q ' + (isIn ? "in" : "out") + '"><small>' + esc(l.type) + '</small><b>' + (isIn ? "+" : "−") + esc(l.qty) + '</b></div>' +
+            (canUndo ? '<button type="button" class="pl-btn rr-undo" data-id="' + esc(l.id) + '">취소</button>' : '') + '</div></div>';
+      }).join("") + '</div>';
+    if (typeof loadProductThumbnails === "function") { try { loadProductThumbnails(); } catch (e) {} }
     Array.prototype.forEach.call(box.querySelectorAll(".rr-undo"), function (b) { b.addEventListener("click", function () { undo(b.dataset.id, b); }); });
   }
   async function undo(id, btn) {
@@ -848,6 +854,7 @@ window.closeDevNotice = function () {
     return c;
   }
   function showChooser(on) {
+    on = false;   // 바로 스캔형(2026-12-29): 고르기 화면 없이 항상 폼 표시, 입고/출고/위치 변경은 위 토글로
     var c = ensureChooser(), f = $("register-form"), back = $("reg-back-chooser"); if (!c || !f) return;
     c.style.display = on ? "" : "none"; f.style.display = on ? "none" : ""; if (back) back.style.display = on ? "none" : "";
   }
@@ -1787,4 +1794,111 @@ window.closeDevNotice = function () {
   }
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", start); else start();
   window.WinterSnow = { on: function () { ON = true; kick(); }, off: function () { ON = false; } };
+})();
+
+
+// ===== 입출고 등록: 바로 스캔형 — 위 토글 [입고][출고][위치 변경] + 바로 스캔 칸 (2026-12-29) =====
+(function () {
+  "use strict";
+  var ZONES = ["B1", "B2", "B3"], mode = "입고", lastK = "", busy = false;
+  function $(id) { return document.getElementById(id); }
+  function esc(v) { return String(v == null ? "" : v).replace(/[&<>"']/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]; }); }
+  function pad8(v) { var d = String(v || "").replace(/\D/g, ""); return d && d.length <= 8 ? d.padStart(8, "0") : ""; }
+  function regType() { var r = document.querySelector('input[name="reg-type"]:checked'); return r ? r.value : "입고"; }
+  function find(no) {
+    var k = pad8(no); if (!k) return null;
+    var cat = (typeof masterCatalog !== "undefined" && Array.isArray(masterCatalog)) ? masterCatalog : [];
+    var m = cat.find(function (x) { return pad8(x.artNo || x.artno) === k; });
+    if (!m) return null;
+    var loc = m.location && m.location !== "미지정" ? String(m.location).trim() : "";
+    return { artNo: k, artName: m.artName || m.artname || "", location: loc };
+  }
+  function ensure() {
+    var f = $("register-form"); if (!f) return null;
+    var seg = $("reg-seg"); if (seg) return seg;
+    seg = document.createElement("div"); seg.id = "reg-seg"; seg.className = "reg-seg";
+    seg.innerHTML = '<button type="button" data-m="입고"><i class="fa-solid fa-plus"></i> 입고</button>' +
+      '<button type="button" data-m="출고"><i class="fa-solid fa-minus"></i> 출고</button>' +
+      '<button type="button" data-m="위치"><i class="fa-solid fa-location-dot"></i> 위치 변경</button>';
+    f.parentNode.insertBefore(seg, f);
+    seg.addEventListener("click", function (e) { var b = e.target.closest("button[data-m]"); if (b) setMode(b.dataset.m, true); });
+    var card = $("reg-product-card");
+    if (card && !$("reg-loc-panel")) { var lp = document.createElement("div"); lp.id = "reg-loc-panel"; lp.className = "reg-loc-panel"; card.parentNode.insertBefore(lp, card.nextSibling); }
+    return seg;
+  }
+  function paintSeg() {
+    var seg = ensure(); if (!seg) return;
+    Array.prototype.forEach.call(seg.querySelectorAll("button"), function (b) { b.classList.toggle("on", b.dataset.m === mode); });
+    var f = $("register-form"); if (f) f.classList.toggle("reg-mode-loc", mode === "위치");
+    var a = $("reg-artno"); if (a) a.placeholder = mode === "위치" ? "위치를 바꿀 아티클 스캔 또는 입력" : "아티클 스캔 또는 번호·이름 입력";
+  }
+  function setMode(m, focus) {
+    mode = m; lastK = "";
+    if (m !== "위치") {
+      var r = document.querySelector('input[name="reg-type"][value="' + m + '"]');
+      if (r && !r.checked) { r.checked = true; r.dispatchEvent(new Event("change", { bubbles: true })); }
+    }
+    var pc = $("reg-product-card"); if (pc) pc.dataset.k = "";
+    paintSeg(); renderLoc(); fixChip();
+    var a = $("reg-artno"); if (focus && a) setTimeout(function () { try { a.focus(); } catch (e) {} }, 30);
+  }
+  function renderLoc() {
+    var lp = $("reg-loc-panel"); if (!lp) return;
+    if (mode !== "위치") { if (lp.innerHTML) lp.innerHTML = ""; lastK = ""; return; }
+    if (busy) return;
+    var raw = (($("reg-artno") || {}).value || "").trim(), p = find(raw);
+    var k = raw + "|" + (p ? p.location : "?"); if (k === lastK) return; lastK = k;
+    if (!p) { lp.innerHTML = '<div class="rl-empty"><i class="fa-solid fa-barcode"></i> ' + (raw ? "등록된 제품을 찾지 못했어요" : "아티클을 찍으면 바꿀 구역을 고를 수 있어요") + '</div>'; return; }
+    lp.innerHTML = '<div class="rl-q">어느 구역으로 바꿀까요?</div><div class="rl-grid">' + ZONES.map(function (z) {
+      var cur = z === p.location;
+      return '<button type="button" class="rl-zone' + (cur ? " cur" : "") + '" data-z="' + z + '"' + (cur ? " disabled" : "") + '>' + z + (cur ? "<small>지금 위치</small>" : "") + "</button>";
+    }).join("") + "</div>";
+    Array.prototype.forEach.call(lp.querySelectorAll(".rl-zone:not([disabled])"), function (b) {
+      b.addEventListener("click", async function () {
+        busy = true;
+        Array.prototype.forEach.call(lp.querySelectorAll(".rl-zone"), function (x) { x.disabled = true; });
+        b.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i>';
+        try {
+          try { currentSingleLocArtNo = p.artNo; } catch (e) {}
+          if (typeof window.saveSingleLocation === "function") await window.saveSingleLocation(b.dataset.z);
+        } finally {
+          busy = false; lastK = "";
+          var a = $("reg-artno"); if (a) { a.value = ""; a.dispatchEvent(new Event("input", { bubbles: true })); try { a.focus(); } catch (e) {} }
+          var dd = $("reg-autocomplete-dropdown"); if (dd) dd.style.display = "none";
+          if (window.RegForm && window.RegForm.refresh) window.RegForm.refresh();
+          renderLoc();
+        }
+      });
+    });
+  }
+  // 위치 변경 모드에서는 엔터(스캐너)로 장바구니 담기가 실행되지 않게
+  document.addEventListener("submit", function (e) {
+    if (mode === "위치" && e.target && e.target.id === "register-form") { e.preventDefault(); e.stopImmediatePropagation(); renderLoc(); }
+  }, true);
+  function tick() {
+    var tab = $("tab-register"); if (!tab || !tab.classList.contains("active")) return;
+    ensure();
+    if (mode !== "위치" && regType() !== mode) mode = regType();
+    var f = $("register-form"); if (f) f.classList.toggle("reg-empty", !((($("reg-artno") || {}).value || "").trim()));
+    moveDate();
+    paintSeg(); renderLoc(); fixChip();
+  }
+  // 위치 변경 모드: 제품 카드의 '…에서 챙기세요'를 '지금 위치 …'로
+  function fixChip() {
+    if (mode !== "위치") return;
+    var c = document.querySelector("#reg-product-card .rp-loc.out"); if (!c) return;
+    var p = find((($("reg-artno") || {}).value || "").trim());
+    c.className = "rp-loc"; c.innerHTML = '<i class="fa-solid fa-location-dot"></i> 지금 위치 ' + esc(p ? p.location : "");
+  }
+  // 날짜는 제목 오른쪽 작은 칸으로 (빠른 등록 배지 자리)
+  function moveDate() {
+    var d = $("reg-date"), h = document.querySelector("#tab-register h2"); if (!d || !h || d.dataset.moved) return;
+    var bar = h.parentNode, badge = bar.querySelector("span"); if (badge) badge.style.display = "none";
+    var box = document.createElement("label"); box.className = "reg-date-pill"; box.innerHTML = '<i class="fa-regular fa-calendar"></i>';
+    box.appendChild(d); bar.appendChild(box); d.dataset.moved = "1";
+    var w = $("reg-date-warn"); if (w) bar.parentNode.insertBefore(w, bar.nextSibling);
+  }
+  function init() { ensure(); mode = regType(); paintSeg(); setInterval(tick, 300); }
+  window.RegScan = { setMode: setMode };
+  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", init); else init();
 })();

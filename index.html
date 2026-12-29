@@ -16,10 +16,10 @@
   <script src="https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
   
   <link rel="stylesheet" href="style.css?v=2.5.0">
-  <link rel="stylesheet" href="mobile.css?v=2.9.70">
+  <link rel="stylesheet" href="mobile.css?v=2.9.86">
   <link rel="stylesheet" href="xmas.css?v=1.0.2">   <!-- 크리스마스 시즌 테마 (끄려면 이 줄과 아래 xmas.js 줄 삭제) -->
   <link rel="stylesheet" href="design.css?v=1.2.0">
-  <link rel="stylesheet" href="store-theme.css?v=1.3.4">   <!-- 스토어형 디자인 (끄려면 이 줄과 store-theme.js 줄 삭제) -->
+  <link rel="stylesheet" href="store-theme.css?v=2.2.3">   <!-- 스토어형 디자인 (끄려면 이 줄과 store-theme.js 줄 삭제) -->
   <style>
   .selected-card {
     border: 2px solid #18181b !important;
@@ -773,8 +773,8 @@
 
           <!-- Row 2: Quantity Controls & Direct Add Button -->
           <div style="display:flex; gap:8px; align-items:center;">
-            <!-- Stepper with Explicit Input Box -->
-            <div style="display:flex; align-items:center; background:#f8fafc; border:1.5px solid #cbd5e1; border-radius:10px; padding:3px 6px; height:42px; box-sizing:border-box; flex-shrink:0;">
+            <!-- Stepper with Explicit Input Box (2026-12-29 숨김: 수량은 입고 대기 목록에서 조절 · 값은 항상 1) -->
+            <div class="si-scanqty-box" style="display:none !important; align-items:center; background:#f8fafc; border:1.5px solid #cbd5e1; border-radius:10px; padding:3px 6px; height:42px; box-sizing:border-box; flex-shrink:0;">
               <label for="store-scan-qty" style="font-size:12px; font-weight:800; color:#0f172a; margin-right:6px; white-space:nowrap; margin-bottom:0;">입고 수량</label>
               <button type="button" onclick="stepStoreScanQty(-1)" style="width:28px; height:32px; border-radius:6px; border:1px solid #cbd5e1; background:#ffffff; color:#0f172a; font-size:15px; font-weight:900; cursor:pointer; display:flex; align-items:center; justify-content:center;">-</button>
               <input type="number" inputmode="numeric" pattern="[0-9]*" id="store-scan-qty" value="1" min="1" class="input-control" style="width:48px; height:32px; font-size:15px; font-weight:900; color:#0058a3; text-align:center; border:1.5px solid #0058a3; border-radius:6px; background:#ffffff; margin:0 4px; padding:0 2px;" onfocus="this.select()" onblur="if(!this.value || parseInt(this.value,10)<1) this.value='1';" title="입고 수량 직접 입력">
@@ -789,7 +789,7 @@
           
           <div style="font-size:11px; color:#64748b; margin-top:5px; display:flex; align-items:center; gap:4px;">
             <i class="fa-solid fa-circle-info" style="color:#0058a3;"></i>
-            <span>바코드 스캐너 건을 당겨 바코드를 찍으면 설정된 수량만큼 즉시 등록됩니다.</span>
+            <span>바코드를 찍으면 1개씩 입고 대기 목록에 담겨요. 수량은 목록에서 −/+로 조절하세요.</span>
           </div>
 
           <!-- Recently Scanned Product Alert Box -->
@@ -2699,7 +2699,7 @@
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script src="audit.js?v=2.5.0"></script>
   <script src="app.js?v=2.9.1"></script>
-  <script src="custom.js?v=2.6.15"></script>
+  <script src="custom.js?v=2.8.3"></script>
   
   <script>
     // Premium Wait List Override & Features
@@ -3260,76 +3260,33 @@
         const isAdmin = typeof isAdminUser !== "undefined" && isAdminUser;
         const editBtnHtml = (isAdmin && isUnknown) ? `<button type="button" onclick="editArticleName('${item.artNo}', '${item.artName}')" style="background:#f8fafc; color:#475569; border:1px solid #cbd5e1; border-radius:4px; padding:2px 6px; font-size:10px; cursor:pointer; margin-left:6px;"><i class="fa-solid fa-pen"></i> 수정</button>` : '';
 
+        const e = window.plEsc || ((v) => String(v == null ? "" : v)), nm = window.plSplitName ? window.plSplitName(item.artName) : { title: item.artName, desc: "" };
+        const fmt = window.plFmtArt || ((v) => v);
+        const loc = item.location && item.location !== "미지정" ? (typeof window.zoneLabel === "function" ? window.zoneLabel(item.location) : item.location) : "미지정";
+        const upd = [updateInfo.text && updateInfo.text !== "최근 기록 없음" ? updateInfo.text : "", updateInfo.user, updateInfo.action].filter(Boolean).map(e).join(" · ");
+        const qBtns = isNegative
+          ? `<button type="button" class="pl-btn btn-quick-in" onclick="if(typeof quickActionRegister==='function') quickActionRegister('${item.artNo}', '입고')">+ 입고</button>
+             <button type="button" class="pl-btn btn-quick-del" onclick="if(window.deleteStockItemLogs) window.deleteStockItemLogs('${item.artNo}', '${(item.artName || '').replace(/'/g, "\\'")}')">삭제</button>`
+          : `<button type="button" class="pl-btn btn-quick-in" onclick="if(typeof quickActionRegister==='function') quickActionRegister('${item.artNo}', '입고')">+ 입고</button>
+             <button type="button" class="pl-btn btn-quick-out" onclick="if(typeof quickActionRegister==='function') quickActionRegister('${item.artNo}', '출고')">− 출고</button>`;
         return `
-          <div class="${cardClass} stock-card-item" data-artno="${item.artNo}" style="display:flex; align-items:flex-start; padding:9px 10px; gap:8px; border-radius:10px; background:#ffffff; border:1px solid #e2e8f0; margin-bottom:8px; box-shadow:0 1px 3px rgba(0,0,0,0.02); transition:all 0.15s ease;">
-            <!-- Left: Checkbox & Product Image -->
-            <div style="display:flex; flex-direction:column; align-items:center; gap:4px; flex-shrink:0;">
-              <input type="checkbox" class="stock-checkbox" value="${item.artNo}" onchange="if(typeof updateBulkSelection==='function') updateBulkSelection()" style="width:16px; height:16px; accent-color:#0058a3; cursor:pointer;">
-              ${typeof getProductThumbHtml === 'function' ? getProductThumbHtml(item.artNo, item.artName, 44) : ''}
+          <div class="${cardClass} fn-item pl-row pl-stock stock-card-item" data-artno="${item.artNo}">
+            <label class="pl-check"><input type="checkbox" class="stock-checkbox" value="${item.artNo}" onchange="if(typeof updateBulkSelection==='function') updateBulkSelection()"></label>
+            <div class="pl-thumb">${typeof getProductThumbHtml === 'function' ? getProductThumbHtml(item.artNo, item.artName, 56) : ''}</div>
+            <div class="fn-info">
+              <div class="fn-title">${e(nm.title)}${item.hfb ? ` <span class="pl-hfb">HFB ${e(item.hfb)}</span>` : ''}</div>
+              ${nm.desc ? `<div class="fn-desc">${e(nm.desc)}</div>` : ''}
+              ${editBtnHtml}
+              <div class="fn-chips"><span class="fn-art">${e(fmt(item.artNo))}</span><span class="fn-loc pl-loc${loc === "미지정" ? ' none' : ''}">${e(loc)}</span></div>
+              <div class="pl-acts"><button type="button" class="pl-btn pl-mini" onclick="if(typeof setSingleLocation==='function') setSingleLocation('${item.artNo}')">구역 변경</button></div>
             </div>
-
-            <!-- Center & Main Details -->
-            <div style="flex:1; min-width:0; display:flex; flex-direction:column; gap:4px;">
-              <!-- Line 1: HFB + ArtNo + Status Badge -->
-              <div style="display:flex; align-items:center; justify-content:space-between; gap:6px;">
-                <div style="display:flex; align-items:center; gap:5px; flex-wrap:wrap;">
-                  ${item.hfb ? `<span style="background:#eff6ff; color:#0284c7; font-size:10px; font-weight:800; padding:1px 5px; border-radius:4px; border:1px solid #bfdbfe;">${item.hfb}</span>` : ''}
-                  <span class="ssc-artno" style="font-size:12px; font-weight:800; color:#334155; font-family:monospace;">${item.artNo}</span>
-                </div>
-                <span class="ssc-status ${statusClass}" style="font-size:10px; padding:1.5px 6px; border-radius:10px; font-weight:800; ${isNegative ? 'background:#faf5ff; color:#7e22ce; border:1px solid #e9d5ff;' : `background:${isOut ? '#fee2e2' : isLow ? '#fef3c7' : '#dcfce7'}; color:${isOut ? '#b91c1c' : isLow ? '#b45309' : '#15803d'}; border:1px solid ${isOut ? '#fca5a5' : isLow ? '#fde68a' : '#bbf7d0'};`} flex-shrink:0;">${statusText}</span>
-              </div>
-
-              <!-- Line 2: Product Name & Stock Quantity -->
-              <div style="display:flex; align-items:flex-start; justify-content:space-between; gap:6px;">
-                <div style="font-size:13px; font-weight:800; color:#0f172a; line-height:1.3; word-break:keep-all; overflow-wrap:break-word; flex:1;">
-                  ${item.artName} ${editBtnHtml}
-                </div>
-                <div class="ssc-qty" style="display:flex; align-items:baseline; gap:2px; flex-shrink:0; text-align:right;">
-                  <span class="ssc-num" style="font-size:19px; font-weight:900; line-height:1; color:${isNegative ? '#9333ea' : isOut ? '#ef4444' : isLow ? '#d97706' : '#0f172a'};">${item.currentStock}</span>
-                  <span class="ssc-unit" style="font-size:11px; color:#64748b; font-weight:700;">개</span>
-                </div>
-              </div>
-
-              <!-- Line 3: Update Date & Time Info -->
-              <div style="font-size:10.5px; color:#64748b; display:flex; align-items:center; gap:4px; flex-wrap:wrap; line-height:1.25;">
-                <span style="display:inline-flex; align-items:center; gap:3px; white-space:nowrap;">
-                  <i class="fa-regular fa-clock" style="color:#0058a3; font-size:9.5px;"></i>
-                  <span style="color:#64748b; font-weight:700; white-space:nowrap;">업데이트:</span>
-                  <strong style="color:#334155; font-weight:700; white-space:nowrap;">${updateInfo.text}</strong>
-                </span>
-                ${updateInfo.user ? `
-                  <span style="color:#cbd5e1;">·</span>
-                  <span style="display:inline-flex; align-items:center; gap:2px; background:#f8fafc; color:#334155; font-size:9.5px; font-weight:700; padding:0 4px; border-radius:3px; border:1px solid #e2e8f0; white-space:nowrap;" title="작업자 ID">
-                    <i class="fa-solid fa-user" style="color:#64748b; font-size:8px;"></i>
-                    <strong style="color:#0f172a;">${updateInfo.user}</strong>
-                  </span>
-                ` : ''}
-                ${updateInfo.action ? `
-                  <span style="color:#cbd5e1;">·</span>
-                  <span style="background:#f1f5f9; color:#475569; font-size:9.5px; font-weight:700; padding:0 4px; border-radius:3px; border:1px solid #e2e8f0; white-space:nowrap;">
-                    ${updateInfo.action}
-                  </span>
-                ` : ''}
-              </div>
-
-              <!-- Line 4: Location & Quick In/Out Buttons -->
-              <div style="display:flex; align-items:center; justify-content:space-between; gap:6px; flex-wrap:wrap; margin-top:2px;">
-                <div style="display:flex; align-items:center; gap:4px;">
-                  <span style="background:#f8fafc; color:#475569; font-weight:700; font-size:10.5px; padding:2px 6px; border-radius:4px; display:inline-flex; align-items:center; gap:3px; border:1px solid #e2e8f0;">
-                    <i class="fa-solid fa-location-dot" style="color:#0058a3; font-size:9px;"></i> 구역: ${item.location}
-                  </span>
-                  <button type="button" style="background:#eff6ff; color:#0058a3; border:1px solid #bfdbfe; font-size:9.5px; font-weight:800; padding:2px 5px; border-radius:4px; cursor:pointer;" onclick="if(typeof setSingleLocation==='function') setSingleLocation('${item.artNo}')">구역 변경</button>
-                </div>
-                <div class="ssc-quick-btns" style="display:flex; align-items:center; gap:4px; flex-shrink:0;">
-                  ${isNegative ? `
-                    <button type="button" class="btn-sm btn-quick-in" style="padding:3px 8px; font-size:11px; font-weight:800; border-radius:5px; background:#f0fdf4; color:#166534; border:1px solid #bbf7d0; cursor:pointer; white-space:nowrap; display:inline-flex; align-items:center; justify-content:center; line-height:1; height:24px; box-sizing:border-box;" onclick="if(typeof quickActionRegister==='function') quickActionRegister('${item.artNo}', '입고')">+ 입고</button>
-                    <button type="button" class="btn-sm" style="padding:3px 8px; font-size:11px; font-weight:800; border-radius:5px; background:#fff1f2; color:#be123c; border:1.5px solid #fecdd3; cursor:pointer; white-space:nowrap; display:inline-flex; align-items:center; justify-content:center; line-height:1; height:24px; box-sizing:border-box;" onclick="if(window.deleteStockItemLogs) window.deleteStockItemLogs('${item.artNo}', '${(item.artName || '').replace(/'/g, "\\'")}')"><i class="fa-solid fa-trash-can" style="margin-right:2px;"></i> 삭제</button>
-                  ` : `
-                    <button type="button" class="btn-sm btn-quick-in" style="padding:3px 8px; font-size:11px; font-weight:800; border-radius:5px; background:#f0fdf4; color:#166534; border:1px solid #bbf7d0; cursor:pointer; white-space:nowrap; display:inline-flex; align-items:center; justify-content:center; line-height:1; height:24px; box-sizing:border-box;" onclick="if(typeof quickActionRegister==='function') quickActionRegister('${item.artNo}', '입고')">+ 입고</button>
-                    <button type="button" class="btn-sm btn-quick-out" style="padding:3px 8px; font-size:11px; font-weight:800; border-radius:5px; background:#fff1f2; color:#9f1239; border:1px solid #fecdd3; cursor:pointer; white-space:nowrap; display:inline-flex; align-items:center; justify-content:center; line-height:1; height:24px; box-sizing:border-box;" onclick="if(typeof quickActionRegister==='function') quickActionRegister('${item.artNo}', '출고')">- 출고</button>
-                  `}
-                </div>
-              </div>
+            <div class="fn-right">
+              <div class="fn-qty pl-stockqty ${statusClass}"><small>재고</small><b>${item.currentStock}</b></div>
+              ${statusClass !== 'status-good' ? `<span class="pl-state ${statusClass}">${statusText}</span>` : ''}
+            </div>
+            <div class="pl-foot">
+              <div class="pl-sub">${upd ? `<span><i class="fa-regular fa-clock"></i> ${upd}</span>` : ''}${typeof window.getCycleCheckedBadgeHtml === 'function' ? window.getCycleCheckedBadgeHtml(item.artNo) : ''}</div>
+              <div class="fn-icons ssc-quick-btns">${qBtns}</div>
             </div>
           </div>
         `;
@@ -3404,6 +3361,33 @@
       if (inEl) inEl.textContent = totalIn;
       const outEl = document.getElementById("hist-total-out");
       if (outEl) outEl.textContent = totalOut;
+      // 구역별 출고 대시보드 (B1/B2/B3/미지정) — 기록에 위치가 없으면 제품의 지금 위치 기준
+      try {
+        let zb = document.getElementById("hs-zone-out");
+        const bar = document.querySelector("#tab-history .history-summary-bar");
+        if (!zb && bar) { zb = document.createElement("div"); zb.id = "hs-zone-out"; zb.className = "hs-zone-out"; bar.parentNode.insertBefore(zb, bar.nextSibling); }
+        if (zb) {
+          const Z = ["B1", "B2", "B3", "미지정"], agg = {};
+          Z.forEach(z => agg[z] = { q: 0, n: 0 });
+          const locOf = (no) => {
+            const k = String(no || "").replace(/\D/g, "").padStart(8, "0");
+            const m = (typeof masterCatalog !== "undefined" && Array.isArray(masterCatalog)) ? masterCatalog.find(x => String(x.artNo || x.artno || "").replace(/\D/g, "").padStart(8, "0") === k) : null;
+            return m ? m.location : "";
+          };
+          const zoneOf = (loc) => { loc = String(loc || ""); return loc.includes("B1") ? "B1" : loc.includes("B2") ? "B2" : loc.includes("B3") ? "B3" : "미지정"; };
+          const cache = {};
+          filteredLogs.forEach(l => {
+            if (l.type !== "출고") return;
+            const no = l.artNo || l.artno;
+            const z = zoneOf(l.location && l.location !== "미지정" ? l.location : (cache[no] !== undefined ? cache[no] : (cache[no] = locOf(no))));
+            agg[z].q += Number(l.qty) || 0; agg[z].n++;
+          });
+          const max = Math.max(1, ...Z.map(z => agg[z].n));
+          zb.innerHTML = '<div class="hz-head"><b>구역별 출고</b><span>제품의 지금 위치 기준</span></div><div class="hz-grid">' + Z.map(z =>
+            '<div class="hz-cell' + (z === "미지정" ? ' none' : '') + '"><div class="hz-z">' + z + '</div><div class="hz-q">' + agg[z].n.toLocaleString() + '<small>건</small></div><div class="hz-n">' + agg[z].q.toLocaleString() + '개</div><div class="hz-bar"><i style="width:' + Math.round(agg[z].n / max * 100) + '%"></i></div></div>'
+          ).join("") + '</div>';
+        }
+      } catch (e) { console.warn(e); }
 
       if (filteredLogs.length === 0) {
         container.innerHTML = `
@@ -3446,24 +3430,21 @@
           displayName = (log.artName && log.artName !== "null") ? log.artName : ((log.artname && log.artname !== "null") ? log.artname : "기타 품목");
         }
 
+        const nm = window.plSplitName ? window.plSplitName(displayName) : { title: displayName, desc: "" };
+        const esc = window.plEsc || (v => v);
+        const isIn = log.type === '입고';
         return `
-        <div class="history-item type-${log.type}" style="display:flex; align-items:center; gap:10px;">
-          ${typeof getProductThumbHtml === 'function' ? getProductThumbHtml(cleanNo, displayName, 44) : ''}
-          <div class="hist-left" style="flex:1; min-width:0;">
-            <span class="hist-date"><i class="fa-regular fa-clock"></i> ${displayTime} ${log.user ? '· ' + log.user : ''}</span>
-            <div class="hist-name" style="word-break:break-all;">${displayName}</div>
-            <span class="hist-artno">번호: ${cleanNo}</span>
+        <div class="history-item fn-item pl-row hs-row type-${log.type}">
+          <div class="pl-thumb">${typeof getProductThumbHtml === 'function' ? getProductThumbHtml(cleanNo, displayName, 48) : ''}</div>
+          <div class="fn-info">
+            <div class="fn-title">${esc(nm.title)}</div>
+            ${nm.desc ? `<div class="fn-desc">${esc(nm.desc)}</div>` : ''}
+            <div class="fn-chips"><span class="fn-art">${esc(window.plFmtArt ? window.plFmtArt(cleanNo) : cleanNo)}</span></div>
+            <div class="pl-meta"><i class="fa-regular fa-clock"></i> ${displayTime}${log.user ? ' · ' + esc(log.user) : ''}</div>
           </div>
-          <div class="hist-right" style="flex-shrink:0; display:flex; flex-direction:column; align-items:flex-end; gap:6px;">
-            <div style="display:flex; align-items:center; gap:6px;">
-              <span class="hist-badge type-${log.type}">${log.type}</span>
-              <div class="hist-qty ${log.type === '입고' ? 'text-in' : 'text-out'}">
-                ${log.type === '입고' ? '+' : '-'}${log.qty}개
-              </div>
-            </div>
-            <button type="button" style="background:#fee2e2; color:#ef4444; border:none; font-weight:bold; font-size:11px; border-radius:4px; padding:3px 7px; cursor:pointer; transition:all 0.2s;" onclick="if(typeof confirmDeleteHistoryLog === 'function') confirmDeleteHistoryLog('${log.id}'); else deleteHistoryLog_custom('${log.id}')">
-              <i class="fa-solid fa-trash"></i> 삭제
-            </button>
+          <div class="fn-right hs-right">
+            <div class="hs-q ${isIn ? 'in' : 'out'}"><small>${log.type}</small>${isIn ? '+' : '−'}${log.qty}</div>
+            <button type="button" class="pl-btn hs-del" onclick="if(typeof confirmDeleteHistoryLog === 'function') confirmDeleteHistoryLog('${log.id}'); else deleteHistoryLog_custom('${log.id}')">삭제</button>
           </div>
         </div>
         `;
@@ -3714,8 +3695,9 @@
   <script src="urgentcheck.js?v=1.3.1"></script>
   <script src="perms.js?v=1.6.3"></script>
   <script src="freenote.js?v=2.0.4"></script>
-  <script src="enhance.js?v=2.26.3"></script>
+  <script src="prenote-inbound.js?v=1.6.0"></script>
+  <script src="enhance.js?v=2.28.2"></script>
   <script src="xmas.js?v=1.0.0"></script>
-  <script src="store-theme.js?v=1.9.0"></script>
+  <script src="store-theme.js?v=2.5.4"></script>
 </body>
 </html>
