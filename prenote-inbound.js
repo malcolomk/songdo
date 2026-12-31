@@ -191,6 +191,17 @@
     });
     return m;
   }
+  function savedUsers(date) {
+    var m = {}, logs = [];
+    try { logs = (typeof storeInboundLogs !== "undefined" && Array.isArray(storeInboundLogs)) ? storeInboundLogs : []; } catch (e) {}
+    logs.forEach(function (l) {
+      if (String(l.date || "").slice(0, 10) !== date) return;
+      if (l.type && l.type !== "매장입고") return;
+      var k = pad8(l.artNo || l.artno), u = String(l.user || "").trim(); if (!u) return;
+      (m[k] = m[k] || []); if (m[k].indexOf(u) < 0) m[k].push(u);
+    });
+    return m;
+  }
   function cartQty() {
     var m = {}; (window.storeInboundCart || []).forEach(function (c) { var k = pad8(c.artNo); m[k] = (m[k] || 0) + (Number(c.qty) || 0); });
     return m;
@@ -233,7 +244,7 @@
     var dmap = (damage[date] && damage[date].map) || {};
     if (!data) { p.innerHTML = '<div class="pi-head"><span><i class="fa-solid fa-note-sticky"></i> 프리노트 입고 예정 · ' + esc(fmtDay(date)) + '</span><small>불러오는 중…</small></div>'; return; }
     if (!data.items.length) { p.innerHTML = '<div class="pi-head none"><span><i class="fa-solid fa-note-sticky"></i> 프리노트 입고 예정 · ' + esc(fmtDay(date)) + '</span><small>' + (data.err ? '불러오지 못했어요' : '이 날짜 프리노트 없음') + '</small></div>'; return; }
-    var saved = savedQty(date), cart = cartQty(), done = 0, flagged = 0;
+    var saved = savedQty(date), cart = cartQty(), done = 0, flagged = 0, whoMap = savedUsers(date);
     var rows = data.items.map(function (it) {
       var s = saved[it.art] || 0, c = cart[it.art] || 0, need = it.qty || 0;
       var st = need > 0 && s >= need ? "done" : s > 0 ? "part" : c > 0 ? "cart" : "todo";
@@ -255,13 +266,14 @@
           var full = catName(r.it.art) || r.it.name || "", nm = splitName(full, r.it.name);
           var dm = dmap[r.it.art] || null;
           var img = r.it.image ? '<img src="' + esc(r.it.image) + '" alt="" loading="lazy" onerror="this.remove()">' : '';
+          var who = r.s > 0 && whoMap[r.it.art] ? '<span class="pi-chip who"><i class="fa-solid fa-user-check"></i> ' + esc(whoMap[r.it.art].join(", ")) + '</span>' : '';
           var stTxt = r.st === "cart" ? '<span class="pi-chip cart">담김 ' + r.c + '</span>' : '';
           var rsChip = r.rs ? '<span class="pi-chip reason" title="' + esc((r.rs.memo || "") + (r.rs.created_by ? ' · ' + r.rs.created_by : '')) + '">' + esc(r.rs.reason) + (r.rs.memo ? ' · ' + esc(r.rs.memo) : '') + '</span>' : '';
           var dmChip = dm ? '<span class="pi-chip dmg">파손 ' + dm.qty + '</span>' : '';
           return '<div class="fn-item pi-row ' + r.st + '" role="button" data-art="' + esc(r.it.art) + '" data-left="' + r.left + '">' +
             '<div class="fn-thumb"><i class="fa-solid fa-couch"></i>' + img + (r.st === "done" ? '<span class="fn-check"><i class="fa-solid fa-check"></i></span>' : '') + '</div>' +
             '<div class="fn-info"><div class="fn-title">' + esc(nm.title) + '</div>' + (nm.desc ? '<div class="fn-desc">' + esc(nm.desc) + '</div>' : '') +
-              '<div class="fn-chips"><span class="fn-art">' + esc(fmtArt(r.it.art)) + '</span>' + stTxt + rsChip + '</div></div>' +
+              '<div class="fn-chips"><span class="fn-art">' + esc(fmtArt(r.it.art)) + '</span>' + stTxt + rsChip + '</div>' + (who ? '<div class="pi-who-row">' + who + '</div>' : '') + '</div>' +
             '<div class="fn-right"><div class="fn-qty' + (r.s > 0 ? (r.s < r.need ? ' short' : r.s > r.need ? ' over' : ' ok') : '') + '"><small>수량</small>' +
                 (r.s > 0 ? '<b>' + r.s + '<span class="pi-of">/' + (r.need || 0) + '</span></b>' : '<b>' + (r.need || 0) + '</b>') + '</div>' +
               '<div class="fn-icons"><span class="fn-ico pi-dbtn' + (dm ? ' on' : '') + '" role="button" data-art="' + esc(r.it.art) + '" data-name="' + esc(full || r.it.art) + '" title="파손 수량">파손' + (dm ? ' ' + dm.qty : '') + '</span>' +
@@ -320,12 +332,12 @@
 
   // ---------- 엑셀: 선택일 / 전체 (예정 · 입고 · 차이 · 상태 · 특이사항 · 파손) ----------
   function rowsFor(date, items, rmap, dmap) {
-    var saved = savedQty(date);
+    var saved = savedQty(date), who = savedUsers(date);
     return items.map(function (it) {
       var s = saved[it.art] || 0, need = it.qty || 0, rs = rmap[it.art], dm = dmap[it.art];
       var full = catName(it.art) || it.name || "";
       var st = need > 0 && s >= need ? (s > need ? "완료(초과)" : "완료") : s > 0 ? "일부 입고" : rs ? "특이사항" : "미입고";
-      return { "입고일": date, "품번": fmtArt(it.art), "품명": full, "예정 수량": need, "입고 수량": s, "차이": s - need, "상태": st,
+      return { "입고일": date, "품번": fmtArt(it.art), "품명": full, "예정 수량": need, "입고 수량": s, "차이": s - need, "상태": st, "입고한 사람": (who[it.art] || []).join(", "),
                "특이사항": rs ? rs.reason : "", "특이사항 메모": rs && rs.memo ? rs.memo : "", "특이사항 남긴 사람": rs ? (rs.created_by || "") : "",
                "파손 수량": dm ? dm.qty : 0, "파손 남긴 사람": dm ? (dm.created_by || "") : "" };
     });
@@ -356,12 +368,46 @@
         if (!out.length) { toast("내보낼 프리노트가 없어요.", "warning"); return; }
       }
       var ws = XLSX.utils.json_to_sheet(out);
-      ws["!cols"] = [{ wch: 11 }, { wch: 12 }, { wch: 40 }, { wch: 9 }, { wch: 9 }, { wch: 7 }, { wch: 10 }, { wch: 10 }, { wch: 18 }, { wch: 12 }, { wch: 9 }, { wch: 12 }];
+      ws["!cols"] = [{ wch: 11 }, { wch: 12 }, { wch: 40 }, { wch: 9 }, { wch: 9 }, { wch: 7 }, { wch: 10 }, { wch: 14 }, { wch: 10 }, { wch: 18 }, { wch: 12 }, { wch: 9 }, { wch: 12 }];
       var wb = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb, ws, "프리노트 입고");
       XLSX.writeFile(wb, all ? "프리노트_입고_전체_" + selDate() + ".xlsx" : "프리노트_입고_" + date + ".xlsx");
     } catch (e) { toast("엑셀 만들기 실패: " + ((e && e.message) || e), "danger"); }
   }
 
-  window.PrenoteInbound = { render: render };
+  // 매장 입고 [입고 시작] 카드에 보여 줄 요약 (선택한 날짜 기준)
+  function summary() {
+    var date = selDate(), data = cache[date];
+    if (!data) { try { fetchFor(date); } catch (e) {} return { date: date, label: fmtDay(date), loading: true }; }
+    var saved = savedQty(date), n = data.items.length, qty = 0, done = 0, flagged = 0, rmap = (reasons[date] && reasons[date].map) || {};
+    data.items.forEach(function (it) {
+      qty += it.qty || 0;
+      var s = saved[it.art] || 0;
+      if (((it.qty || 0) > 0 && s >= it.qty) || ((it.qty || 0) === 0 && s > 0)) done++;
+      else if (rmap[it.art]) flagged++;
+    });
+    var cart = cartQty(), cartN = 0; Object.keys(cart).forEach(function (k) { cartN += cart[k]; });
+    return { date: date, label: fmtDay(date), loading: false, err: !!data.err, n: n, qty: qty, done: done, flagged: flagged, handled: done + flagged, cartQty: cartN };
+  }
+  // [입고 끝내기] 더블 체크용: 수량 차이 · 미입고 · 특이사항 · 파손 제품
+  function review() {
+    var date = selDate(), data = cache[date];
+    if (!data) return { date: date, label: fmtDay(date), loading: true, items: [] };
+    var saved = savedQty(date), cart = cartQty(), who = savedUsers(date);
+    var rmap = (reasons[date] && reasons[date].map) || {}, dmap = (damage[date] && damage[date].map) || {};
+    var out = [];
+    data.items.forEach(function (it) {
+      var s = saved[it.art] || 0, need = it.qty || 0, rs = rmap[it.art], dm = dmap[it.art], tags = [];
+      if (need > 0 && s === 0) { if (!(rs && rs.reason === "미입고")) tags.push({ k: "none", t: "미입고" }); }
+      else if (s !== need) tags.push({ k: s < need ? "short" : "over", t: "수량 차이 " + s + "/" + need });
+      if (rs) tags.push({ k: rs.reason === "미입고" ? "none" : "reason", t: "특이사항 · " + rs.reason + (rs.memo ? " · " + rs.memo : "") });
+      if (dm && dm.qty > 0) tags.push({ k: "dmg", t: "파손 " + dm.qty });
+      if (!tags.length) return;
+      var full = catName(it.art) || it.name || "";
+      out.push({ art: it.art, artFmt: fmtArt(it.art), name: splitName(full, it.name), image: it.image || "", s: s, need: need, users: who[it.art] || [], tags: tags });
+    });
+    var cartN = 0; Object.keys(cart).forEach(function (k) { cartN += cart[k]; });
+    return { date: date, label: fmtDay(date), loading: false, total: data.items.length, items: out, cartQty: cartN };
+  }
+  window.PrenoteInbound = { render: render, summary: summary, review: review };
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", init); else init();
 })();

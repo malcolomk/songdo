@@ -505,3 +505,213 @@
     ["notice-modal", "guest-manual-modal", "manual-login-prompt-modal"].forEach(function (id) { var m = document.getElementById(id); if (m && m.classList.contains("active")) m.classList.remove("active"); });
   }, 500);
 })();
+
+// ===== 매장 입고: [입고 시작] 버튼 — 누르기 전엔 스캔 칸·목록을 잠금 (2026-12-31) =====
+(function () {
+  "use strict";
+  var started = false, wasActive = false, startedAt = null;
+  // ---- 함께 입고 세션 (DB설정/37) — 표가 없으면 폰마다 따로(예전 방식) ----
+  var sess = null, sessDate = "", sessAt = 0, dbOk = true, finishingSelf = false;
+  function client() { try { return typeof supabaseClient !== "undefined" ? supabaseClient : null; } catch (e) { return null; } }
+  function me() { try { return String(window.currentUser || (typeof currentUser !== "undefined" ? currentUser : "") || "").trim().toLowerCase(); } catch (e) { return ""; } }
+  function nm(id) { try { if (typeof USER_ID_NAMES !== "undefined" && USER_ID_NAMES[id]) return USER_ID_NAMES[id]; } catch (e) {} return id; }
+  function hm(d) { return String(d.getHours()).padStart(2, "0") + ":" + String(d.getMinutes()).padStart(2, "0"); }
+  function selDate() { var el = document.getElementById("store-inbound-date"); if (el && el.value) return el.value; var d = new Date(); return d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0"); }
+  function noTable(e) { return /store_inbound_sessions|si_session|does not exist|schema cache|PGRST20|404/i.test(String((e && (e.message || e.code)) || e)); }
+  async function loadSess(force) {
+    var c = client(); if (!c || !dbOk) return;
+    var date = selDate(); if (!force && date === sessDate && Date.now() - sessAt < 5000) return;
+    sessAt = Date.now();
+    try {
+      var r = await c.from("store_inbound_sessions").select("*").eq("inbound_date", date).maybeSingle();
+      if (r.error) throw r.error;
+      applySess(r.data, date);
+    } catch (e) { if (noTable(e)) dbOk = false; }
+  }
+  function applySess(row, date) {
+    var prev = sess; sess = row || null; sessDate = date || selDate();
+    var mine = !!(sess && sess.status === "active" && (sess.members || []).indexOf(me()) >= 0);
+    if (mine && !started) { started = true; startedAt = new Date(sess.started_at); }   // 이미 함께하는 중이면 화면에 들어오자마자 이어서
+    if (mine && sess.started_at) startedAt = new Date(sess.started_at);
+    if (started && prev && prev.status === "active" && sess && sess.status === "done" && !finishingSelf) {
+      started = false; startedAt = null; doneByOther(sess);
+    }
+    paint();
+  }
+  async function join() {
+    var c = client();
+    if (c && dbOk) {
+      try {
+        var r = await c.rpc("si_session_join", { p_date: selDate() });
+        if (r.error) throw r.error;
+        started = true; applySess(r.data, selDate()); return;
+      } catch (e) { if (noTable(e)) dbOk = false; else if (typeof showToast === "function") showToast("입고 시작을 저장하지 못했어요: " + ((e && e.message) || e), "warning"); }
+    }
+    startedAt = new Date(); started = true; paint();
+  }
+  async function finishSess(checked) {
+    var c = client(); if (!c || !dbOk) return null;
+    finishingSelf = true;
+    try { var r = await c.rpc("si_session_finish", { p_date: selDate(), p_checked: checked || 0 }); if (r.error) throw r.error; sess = r.data; return r.data; }
+    catch (e) { if (noTable(e)) dbOk = false; return null; }
+    finally { setTimeout(function () { finishingSelf = false; }, 3000); }
+  }
+  function doneByOther(row) {
+    var old = document.getElementById("si-other-done"); if (old) old.remove();
+    var el = document.createElement("div"); el.id = "si-other-done"; el.className = "bm-ask";
+    el.innerHTML = '<div class="bm-box"><div class="si-ready-ic"><i class="fa-solid fa-circle-check"></i></div><div class="bm-q">' + esc(nm(row.finished_by || "")) + '님이 입고를 마무리했어요</div>' +
+      '<div class="si-ready-d">' + (row.finished_at ? hm(new Date(row.finished_at)) + ' · ' : '') + '함께한 사람: ' + esc((row.members || []).map(nm).join(", ")) + '</div>' +
+      '<div class="bm-btns"><button type="button" class="bm-yes">확인</button></div></div>';
+    document.body.appendChild(el);
+    el.querySelector(".bm-yes").addEventListener("click", function () { el.remove(); });
+  }
+  function esc(v) { return String(v == null ? "" : v).replace(/[&<>"']/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]; }); }
+  function closeEnd() { var el = document.getElementById("si-end-sheet"); if (el) el.classList.remove("active"); document.body.classList.remove("tb-sheet-open"); }
+  function finish(rv) {
+    var since = startedAt; started = false; startedAt = null; paint();
+    finishSess(rv && rv.items ? rv.items.length : 0);
+    var members = sess && sess.members ? sess.members : [];
+    var body = document.getElementById("si-end-body"), now = new Date();
+    var mins = since ? Math.max(1, Math.round((now - since) / 60000)) : 0;
+    var sm = window.PrenoteInbound && window.PrenoteInbound.summary ? window.PrenoteInbound.summary() : null;
+    if (body) body.innerHTML = '<div class="se-fin"><i class="fa-solid fa-circle-check"></i><b>입고를 마무리했어요</b>' +
+      (members.length > 1 ? '<span class="se-fin-who">함께한 사람 · ' + esc(members.map(nm).join(", ")) + '</span>' : '') +
+      (sm && !sm.loading && sm.n ? '<div class="se-fin-g"><div><b>' + sm.done + '<small>/' + sm.n + '</small></b><span>입고 완료</span></div><div><b class="warn">' + ((rv && rv.items.length) || 0) + '</b><span>확인한 제품</span></div></div>' : '') +
+      '<button type="button" class="se-fin-ok">닫기</button></div>';
+    var ok = body && body.querySelector(".se-fin-ok"); if (ok) ok.addEventListener("click", function () { closeEnd(); try { window.scrollTo({ top: 0, behavior: "smooth" }); } catch (e) {} });
+  }
+  function openEnd() {
+    var el = document.getElementById("si-end-sheet");
+    if (!el) {
+      el = document.createElement("div"); el.id = "si-end-sheet"; el.className = "tb-sheet-backdrop";
+      el.innerHTML = '<div class="tb-sheet si-end-sheet" role="dialog" aria-modal="true"><div class="tb-sheet-top"><span class="tb-sheet-step"><i class="fa-solid fa-list-check"></i> 입고 끝내기 · 더블 체크</span>' +
+        '<button type="button" class="tb-sheet-close" aria-label="닫기"><i class="fa-solid fa-xmark"></i></button></div><div class="tb-sheet-scroll" id="si-end-body"></div></div>';
+      el.addEventListener("click", function (e) { if (e.target === el || e.target.closest(".tb-sheet-close") || e.target.closest(".se-cancel")) closeEnd(); });
+      document.body.appendChild(el);
+    }
+    var body = document.getElementById("si-end-body");
+    var rv = window.PrenoteInbound && window.PrenoteInbound.review ? window.PrenoteInbound.review() : null;
+    var html = "";
+    if (rv && rv.cartQty > 0) html += '<div class="se-warn"><i class="fa-solid fa-triangle-exclamation"></i> 입고 대기 목록에 <b>저장 안 한 제품 ' + rv.cartQty + '개</b>가 있어요. 먼저 저장해 주세요.</div>';
+    if (!rv || rv.loading) html += '<div class="se-empty">프리노트를 불러오는 중이에요. 잠시 후 다시 눌러 주세요.</div>';
+    else if (!rv.total) html += '<div class="se-empty">' + esc(rv.label) + ' 프리노트 입고 예정이 없어요.</div>';
+    else if (!rv.items.length) html += '<div class="se-ok"><i class="fa-solid fa-circle-check"></i><b>편차 없이 모두 입고됐어요</b><span>' + esc(rv.label) + ' · ' + rv.total + '종 모두 예정 수량과 같아요</span></div>';
+    else {
+      html += '<div class="se-head">' + esc(rv.label) + ' · 확인이 필요한 제품 <b>' + rv.items.length + '</b>종<small>하나씩 확인하고 체크해 주세요</small></div><div class="se-list">' +
+        rv.items.map(function (x, i) {
+          return '<label class="se-row"><input type="checkbox" class="se-cb">' +
+            '<div class="se-info"><div class="se-name">' + esc(x.name.title) + (x.name.desc ? ' <span>' + esc(x.name.desc) + '</span>' : '') + '</div>' +
+            '<div class="se-meta"><span class="fn-art">' + esc(x.artFmt) + '</span>' + (x.users.length ? '<span class="se-who"><i class="fa-solid fa-user-check"></i> ' + esc(x.users.join(", ")) + '</span>' : '') + '</div>' +
+            '<div class="se-tags">' + x.tags.map(function (t) { return '<span class="se-tag ' + t.k + '">' + esc(t.t) + '</span>'; }).join("") + '</div></div>' +
+            '<div class="se-q"><b>' + x.s + '</b><small>/' + x.need + '</small></div></label>';
+        }).join("") + '</div>';
+    }
+    html += '<div class="se-btns"><button type="button" class="se-cancel">계속 입고하기</button><button type="button" class="se-done">입고 끝내기</button></div>';
+    body.innerHTML = html;
+    var done = body.querySelector(".se-done"), cbs = body.querySelectorAll(".se-cb");
+    var upd = function () {
+      var left = 0; Array.prototype.forEach.call(cbs, function (c) { if (!c.checked) left++; c.closest(".se-row").classList.toggle("on", c.checked); });
+      done.disabled = left > 0; done.textContent = left > 0 ? left + "개 더 확인해 주세요" : "확인 완료 · 입고 끝내기";
+    };
+    Array.prototype.forEach.call(cbs, function (c) { c.addEventListener("change", upd); });
+    if (cbs.length) upd();
+    done.addEventListener("click", function () { if (!done.disabled) finish(rv); });
+    el.classList.add("active"); document.body.classList.add("tb-sheet-open");
+  }
+  function tab() { return document.getElementById("tab-store-inbound"); }
+  function cartCount() { try { return (typeof storeInboundCart !== "undefined" && Array.isArray(storeInboundCart)) ? storeInboundCart.length : 0; } catch (e) { return 0; } }
+  function scanPanel() { var i = document.getElementById("store-barcode-input"), t = tab(); if (!i || !t) return null; var p = i; while (p.parentElement && p.parentElement.parentElement && !p.parentElement.parentElement.classList.contains("tab-page")) p = p.parentElement; return p; }
+  function ensure() {
+    var t = tab(), sp = scanPanel(); if (!t || !sp) return null;
+    var c = document.getElementById("si-start"); if (c) return c;
+    c = document.createElement("div"); c.id = "si-start"; c.className = "si-start";
+    c.innerHTML = '<div class="si-start-ic"><i class="fa-solid fa-barcode"></i></div><div class="si-start-t">매장 입고를 시작할까요?</div>' +
+      '<div class="si-start-d">시작을 누르면 바코드 스캔이 켜져요</div><div class="si-plan" id="si-plan"></div><button type="button" class="si-start-btn"><i class="fa-solid fa-play"></i> 입고 시작</button>';
+    sp.parentNode.insertBefore(c, sp);
+    var bar = document.createElement("div"); bar.id = "si-endbar"; bar.className = "si-endbar";
+    bar.innerHTML = '<span class="si-end-st"><i class="si-dot"></i> <span id="si-end-txt">입고 중</span> <small id="si-end-since"></small></span><button type="button" class="si-end-btn"><i class="fa-solid fa-flag-checkered"></i> 입고 끝내기</button>';
+    document.body.appendChild(bar);   // 화면 아래에 고정
+    bar.querySelector(".si-end-btn").addEventListener("click", openEnd);
+    c.querySelector(".si-start-btn").addEventListener("click", function () {
+      join();
+      var i = document.getElementById("store-barcode-input"); if (i) setTimeout(function () { try { i.focus(); } catch (e) {} }, 60);
+    });
+    return c;
+  }
+  function plan() {
+    var el = document.getElementById("si-plan"); if (!el || started) return;
+    var on = sess && sess.status === "active", btn = document.querySelector("#si-start .si-start-btn"), t1 = document.querySelector("#si-start .si-start-t"), d1 = document.querySelector("#si-start .si-start-d");
+    var bt = on ? '<i class="fa-solid fa-user-plus"></i> 함께 입고하기' : '<i class="fa-solid fa-play"></i> 입고 시작';
+    var tt = on ? esc(nm(sess.started_by)) + '님이 입고 중이에요' : (sess && sess.status === "done" ? '오늘 입고는 마무리됐어요' : '매장 입고를 시작할까요?');
+    var dd = on ? hm(new Date(sess.started_at)) + ' 시작 · 함께: ' + esc((sess.members || []).map(nm).join(", ")) : (sess && sess.status === "done" ? esc(nm(sess.finished_by || "")) + '님이 ' + (sess.finished_at ? hm(new Date(sess.finished_at)) : '') + '에 마무리 · 추가 입고는 시작을 눌러 주세요' : '시작을 누르면 바코드 스캔이 켜져요');
+    if (btn && btn.innerHTML !== bt) btn.innerHTML = bt;
+    if (t1 && t1.innerHTML !== tt) t1.innerHTML = tt;
+    if (d1 && d1.innerHTML !== dd) d1.innerHTML = dd;
+    var sm = window.PrenoteInbound && window.PrenoteInbound.summary ? window.PrenoteInbound.summary() : null, html;
+    if (!sm || sm.loading) html = '<div class="si-plan-none">입고 예정 불러오는 중…</div>';
+    else if (sm.err) html = '<div class="si-plan-none">프리노트를 불러오지 못했어요</div>';
+    else if (!sm.n) html = '<div class="si-plan-none">' + sm.label + ' 프리노트 입고 예정이 없어요</div>';
+    else html = '<div class="si-plan-h">' + sm.label + ' 입고 예정</div><div class="si-plan-g">' +
+      '<div><b>' + sm.n.toLocaleString() + '</b><small>종</small><span>제품</span></div>' +
+      '<div><b>' + sm.qty.toLocaleString() + '</b><small>개</small><span>총 수량</span></div>' +
+      (sm.done ? '<div><b class="ok">' + sm.done + '</b><small>종</small><span>입고 완료</span></div>' : '') + '</div>';
+    if (el.innerHTML !== html) el.innerHTML = html;
+  }
+  function tidyScan() {
+    var sp = scanPanel(); if (!sp || sp.classList.contains("si-scan")) return;
+    sp.classList.add("si-scan");
+    var inp = document.getElementById("store-barcode-input"); if (inp) { inp.placeholder = "바코드 스캔 또는 품번·품명 입력"; inp.setAttribute("enterkeyhint", "done"); }
+    var add = sp.querySelector('button[onclick^="handleStoreBarcodeInput"]'), all = sp.querySelector('button[onclick^="openMasterSelectModal"]');
+    if (add && all) { add.classList.add("si-add"); add.innerHTML = '<i class="fa-solid fa-plus"></i> 담기'; all.parentNode.insertBefore(add, all.nextSibling); all.classList.add("si-all"); }
+  }
+  function paint() {
+    var t = tab(); if (!t) return; ensure(); tidyScan();
+    var eb = document.getElementById("si-endbar"); if (eb) eb.classList.toggle("show", started && t.classList.contains("active")); document.body.classList.toggle("si-locked", !started); document.body.classList.toggle("si-started", started);
+    var sn = document.getElementById("si-end-since");
+    if (sn) {
+      var mem = sess && sess.status === "active" && (sess.members || []).length > 1 ? " · 함께 " + sess.members.map(nm).join(", ") : "";
+      var tx = startedAt ? hm(startedAt) + " 시작" + mem : ""; if (sn.textContent !== tx) sn.textContent = tx;
+    }
+    if (t.classList.contains("active")) plan();
+    progress();
+  }
+  // 입고 중: 아래 바에 진행(36/39) 표시 · 모두 처리되면 초록으로 바뀌고 끝내기 알림 (한 번)
+  var readyAsked = false;
+  function progress() {
+    var eb = document.getElementById("si-endbar"), tx = document.getElementById("si-end-txt"); if (!eb || !tx) return;
+    if (!started) { eb.classList.remove("ready"); readyAsked = false; return; }
+    var sm = window.PrenoteInbound && window.PrenoteInbound.summary ? window.PrenoteInbound.summary() : null;
+    var ready = !!(sm && !sm.loading && sm.n && sm.handled >= sm.n && !sm.cartQty);
+    var label = !sm || sm.loading || !sm.n ? "입고 중" : ready ? "모두 처리됐어요!" : "입고 중 " + sm.handled + "/" + sm.n;
+    if (tx.textContent !== label) tx.textContent = label;
+    eb.classList.toggle("ready", ready);
+    if (ready && !readyAsked && tab() && tab().classList.contains("active")) { readyAsked = true; askReady(sm); }
+    if (!ready) readyAsked = false;
+  }
+  function askReady(sm) {
+    if (document.getElementById("si-ready")) return;
+    var el = document.createElement("div"); el.id = "si-ready"; el.className = "bm-ask";
+    el.innerHTML = '<div class="bm-box"><div class="si-ready-ic"><i class="fa-solid fa-flag-checkered"></i></div><div class="bm-q">모두 처리됐어요!</div>' +
+      '<div class="si-ready-d">' + sm.label + ' 입고 예정 ' + sm.n + '종을 모두 처리했어요.<br>입고를 끝내고 마지막으로 확인해 주세요.</div>' +
+      '<div class="bm-btns"><button type="button" class="bm-no">계속 입고</button><button type="button" class="bm-yes">입고 끝내기</button></div></div>';
+    document.body.appendChild(el);
+    el.querySelector(".bm-no").addEventListener("click", function () { el.remove(); });
+    el.querySelector(".bm-yes").addEventListener("click", function () { el.remove(); openEnd(); });
+  }
+  function tick() {
+    var t = tab(); if (!t) return;
+    var act = t.classList.contains("active");
+    if (act && !wasActive) { started = cartCount() > 0; sessAt = 0; }   // 화면에 새로 들어올 때마다 잠금 (담아 둔 게 있거나 함께하는 중이면 바로 열림)
+    wasActive = act; paint();
+    if (act && !document.hidden) loadSess(false);
+  }
+  // 잠겨 있을 때는 스캐너 입력(키보드 신호)을 막음
+  window.addEventListener("keydown", function (e) {
+    var t = tab(); if (!t || !t.classList.contains("active") || started) return;
+    var a = document.activeElement; if (a && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName) && a.offsetParent) return;
+    e.stopImmediatePropagation();
+  }, true);
+  setInterval(tick, 400);
+  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", tick); else tick();
+  window.StoreInboundStart = { start: function () { started = true; paint(); }, state: function () { return { started: started, wasActive: wasActive, cart: cartCount() }; } };
+})();

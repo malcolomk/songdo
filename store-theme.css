@@ -914,3 +914,114 @@ html.big-mode .fn-desc, html.big-mode .pl-meta, html.big-mode small { color: #37
 #notice-modal, #guest-manual-modal, #manual-login-prompt-modal { display: none !important; }   /* 일주일마다 동의(서명) 창 끔 (2026-12-29) */
 /* 매장 입고: 제목 옆 [권한 관리][엑셀 추출][메뉴] 숨김 (2026-12-29) — 권한 관리는 메뉴 타일, 엑셀은 목록별 버튼 사용 */
 #tab-store-inbound #btn-si-access, #tab-store-inbound #btn-store-excel-export, #tab-store-inbound #btn-store-excel-export ~ .btn-secondary { display: none !important; }
+/* 매장 입고: 시작 버튼 */
+.si-start { display: none; }
+body.si-locked #tab-store-inbound .si-start { display: block; background: #fff; border: 1px solid #eceef0; border-radius: 16px; padding: 26px 18px 20px; text-align: center; margin-bottom: 12px; }
+body.si-locked #tab-store-inbound #si-start ~ div:not(:has(#store-inbound-saved-items)), body.si-locked #tab-store-inbound #pi-panel { display: none !important; }
+.si-start-ic { width: 56px; height: 56px; border-radius: 50%; background: #ffdb00; color: #0058a3; display: flex; align-items: center; justify-content: center; font-size: 24px; margin: 0 auto 12px; }
+.si-start-t { font-size: 18px; font-weight: 900; color: #111; }
+.si-start-d { font-size: 12.5px; color: #6b7280; font-weight: 600; margin-top: 4px; }
+.si-start-btn { margin-top: 16px; width: 100%; height: 54px; border: 0; border-radius: 999px; background: #111; color: #fff; font-size: 17px; font-weight: 900; cursor: pointer; font-family: inherit; display: inline-flex; align-items: center; justify-content: center; gap: 8px; }
+.si-start-btn:active { background: #000; }
+/* 시작 카드: 오늘 입고 예정 요약 */
+.si-plan { margin: 16px 0 0; background: #f8f9fa; border-radius: 12px; padding: 12px 10px; }
+.si-plan:empty { display: none; }
+.si-plan-h { font-size: 12px; font-weight: 800; color: #6b7280; margin-bottom: 6px; }
+.si-plan-g { display: flex; justify-content: center; gap: 6px; }
+.si-plan-g > div { flex: 1; max-width: 120px; }
+.si-plan-g b { font-size: 24px; font-weight: 900; color: #111; line-height: 1.1; }
+.si-plan-g b.ok { color: #0a8a3a; }
+.si-plan-g small { font-size: 12px; font-weight: 800; color: #374151; margin-left: 1px; }
+.si-plan-g span { display: block; font-size: 11px; color: #9ca3af; font-weight: 700; margin-top: 2px; }
+.si-plan-none { font-size: 12.5px; color: #9ca3af; font-weight: 700; }
+/* 매장 입고: 완료한 사람 · 입고 끝내기 (2026-12-31) */
+.pi-who-row { margin-top: 4px; }
+.pi-chip.who { background: #ecfdf5 !important; color: #047857 !important; border: 0 !important; font-size: 10.5px !important; font-weight: 800 !important; padding: 1px 7px !important; border-radius: 999px !important; display: inline-flex; align-items: center; gap: 3px; }
+.si-endbar { display: none; }
+body.si-started #tab-store-inbound .si-endbar { display: flex; align-items: center; gap: 10px; background: #fff; border: 1px solid #eceef0; border-radius: 14px; padding: 8px 8px 8px 14px; margin-bottom: 10px; }
+.si-end-st { flex: 1; font-size: 13px; font-weight: 900; color: #111; display: flex; align-items: center; gap: 6px; }
+.si-end-st small { font-size: 11px; color: #9ca3af; font-weight: 700; }
+.si-dot { width: 8px; height: 8px; border-radius: 50%; background: #10b981; display: inline-block; box-shadow: 0 0 0 3px rgba(16,185,129,.18); }
+.si-end-btn { height: 38px; padding: 0 16px; border: 0; border-radius: 999px; background: #111; color: #fff; font-size: 13.5px; font-weight: 900; cursor: pointer; font-family: inherit; display: inline-flex; align-items: center; gap: 6px; }
+.si-end-sheet .tb-sheet-scroll { padding: 4px 16px 16px; }
+.se-warn { background: #fef3c7; color: #92400e; border-radius: 12px; padding: 10px 12px; font-size: 12.5px; font-weight: 700; margin: 6px 0 10px; }
+.se-empty { text-align: center; color: #9ca3af; font-weight: 700; font-size: 13px; padding: 24px 0; }
+.se-ok { text-align: center; padding: 20px 0 10px; }
+.se-ok i { font-size: 38px; color: #10b981; display: block; margin-bottom: 8px; }
+.se-ok b { display: block; font-size: 16px; font-weight: 900; color: #111; }
+.se-ok span { font-size: 12px; color: #6b7280; font-weight: 600; }
+.se-head { font-size: 14px; font-weight: 900; color: #111; margin: 6px 0 8px; }
+.se-head b { color: #c8102e; }
+.se-head small { display: block; font-size: 11.5px; color: #9ca3af; font-weight: 600; margin-top: 2px; }
+.se-list { border: 1px solid #eceef0; border-radius: 14px; overflow: hidden; }
+.se-row { display: flex; align-items: flex-start; gap: 10px; padding: 11px 12px; border-bottom: 1px solid #eceef0; cursor: pointer; background: #fff; }
+.se-row:last-child { border-bottom: 0; }
+.se-row.on { background: #f0fdf4; }
+.se-cb { width: 20px; height: 20px; accent-color: #111; margin: 2px 0 0; flex: none; }
+.se-info { flex: 1; min-width: 0; }
+.se-name { font-size: 14px; font-weight: 900; color: #111; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.se-name span { font-size: 11.5px; color: #6b7280; font-weight: 600; }
+.se-meta { display: flex; align-items: center; gap: 6px; margin-top: 4px; }
+.se-meta .fn-art { font-size: 11px !important; padding: 1px 6px !important; }
+.se-who { font-size: 10.5px; color: #047857; font-weight: 800; }
+.se-tags { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 5px; }
+.se-tag { font-size: 11px; font-weight: 900; padding: 2px 8px; border-radius: 999px; }
+.se-tag.none { background: #fee2e2; color: #b91c1c; }
+.se-tag.short { background: #fef3c7; color: #b45309; }
+.se-tag.over { background: #dbeafe; color: #1d4ed8; }
+.se-tag.reason { background: #f3e8ff; color: #7e22ce; }
+.se-tag.dmg { background: #111; color: #fff; }
+.se-q { flex: none; text-align: right; }
+.se-q b { font-size: 18px; font-weight: 900; color: #111; }
+.se-q small { font-size: 12px; color: #9ca3af; font-weight: 800; }
+.se-btns { display: flex; gap: 8px; margin-top: 14px; }
+.se-btns button { height: 50px; border-radius: 999px; font-size: 14.5px; font-weight: 900; cursor: pointer; font-family: inherit; }
+.se-cancel { flex: 0 0 38%; background: #fff; border: 1.5px solid #e5e7eb; color: #111; }
+.se-done { flex: 1; background: #111; border: 0; color: #fff; }
+.se-done:disabled { background: #e5e7eb; color: #9ca3af; cursor: default; }
+/* ===== 매장 입고: 스캔 칸 카드형 + 아래 고정 [입고 끝내기] (2026-12-31) ===== */
+body.si-started #tab-store-inbound .si-endbar { display: none; }
+.si-endbar.show { display: flex !important; position: fixed; z-index: 950; left: 50%; transform: translateX(-50%); width: calc(100% - 24px); max-width: 536px; bottom: calc(84px + env(safe-area-inset-bottom, 0px)); background: #fff; border: 1px solid #e5e7eb; border-radius: 999px; padding: 6px 6px 6px 16px; box-shadow: 0 8px 24px rgba(0,0,0,.14); align-items: center; gap: 10px; }
+body.si-started #tab-store-inbound { padding-bottom: 80px; }
+.si-scan { border: 1px solid #eceef0 !important; box-shadow: none !important; padding: 12px !important; border-radius: 16px !important; }
+.si-scan > div:first-of-type { display: flex !important; align-items: center !important; justify-content: space-between; gap: 8px !important; margin-bottom: 10px !important; }
+.si-scan > div:first-of-type > .form-group { display: flex; align-items: center; gap: 6px; flex: 1; min-width: 0; }
+.si-scan > div:first-of-type > .form-group > div { margin: 0 !important; order: 2; }
+.si-scan > div:first-of-type label[for="store-inbound-date"] { display: none !important; }
+.si-scan #store-inbound-date { order: 1; width: 132px !important; height: 34px !important; border: 1.5px solid #e5e7eb !important; border-radius: 999px !important; font-size: 13px !important; padding: 0 10px !important; flex: none; }
+.si-scan .btn-date-chip { height: 30px; border-radius: 999px !important; background: #fff !important; border: 1.5px solid #e5e7eb !important; color: #111 !important; font-weight: 800 !important; }
+.si-scan > div:first-of-type > div:last-child > div:first-child { display: none !important; }   /* 스캐너 상시 대기 배지 */
+.si-scan > div:first-of-type > div:last-child { flex: none; }
+.si-scan > div:first-of-type > div:last-child label span { font-size: 11px !important; color: #6b7280 !important; }
+.si-scan #store-barcode-input { height: 48px !important; border: 1.5px solid #111 !important; border-radius: 12px !important; font-size: 14px !important; }
+.si-scan .autocomplete-wrapper .fa-barcode { color: #111 !important; }
+.si-scan .si-all { width: 48px !important; height: 48px !important; padding: 0 !important; font-size: 0 !important; border-radius: 12px !important; background: #fff !important; border: 1.5px solid #e5e7eb !important; justify-content: center; flex: none; }
+.si-scan .si-all i { font-size: 16px !important; color: #111; }
+.si-scan .si-add { flex: none !important; height: 48px !important; padding: 0 14px !important; border-radius: 12px !important; background: #111 !important; color: #fff !important; font-size: 14px !important; box-shadow: none !important; }
+.si-scan .autocomplete-wrapper { margin-bottom: 0 !important; }
+.si-scan > div:nth-of-type(3), .si-scan > div:nth-of-type(4) { display: none !important; }   /* 예전 담기 줄 · 안내 문구 */
+/* 마무리 화면 */
+.se-fin { text-align: center; padding: 18px 4px 6px; }
+.se-fin > i { font-size: 46px; color: #10b981; display: block; margin-bottom: 10px; }
+.se-fin > b { display: block; font-size: 19px; font-weight: 900; color: #111; }
+.se-fin > span { display: block; font-size: 12.5px; color: #6b7280; font-weight: 700; margin-top: 4px; }
+.se-fin-g { display: flex; gap: 8px; margin: 16px 0 4px; }
+.se-fin-g > div { flex: 1; background: #f8f9fa; border-radius: 12px; padding: 12px 6px; }
+.se-fin-g b { font-size: 22px; font-weight: 900; color: #111; }
+.se-fin-g b.warn { color: #b45309; }
+.se-fin-g b small { font-size: 13px; color: #9ca3af; }
+.se-fin-g span { display: block; font-size: 11px; color: #6b7280; font-weight: 700; margin-top: 2px; }
+.se-fin-ok { margin-top: 14px; width: 100%; height: 50px; border: 0; border-radius: 999px; background: #111; color: #fff; font-size: 15px; font-weight: 900; cursor: pointer; font-family: inherit; }
+.si-scan .btn-date-chip { white-space: nowrap !important; padding: 0 10px !important; min-width: 0 !important; width: auto !important; }
+.si-scan .date-chip-group { display: flex !important; gap: 4px !important; flex-wrap: nowrap !important; }
+@media (max-width: 400px) { .si-scan #store-inbound-date { width: 118px !important; font-size: 12px !important; padding: 0 8px !important; } .si-scan > div:first-of-type > div:last-child label > span:first-child { font-size: 10.5px !important; } }
+/* 입고 끝내기 바: 모두 처리되면 초록 */
+.si-endbar.ready { background: #ecfdf5 !important; border-color: #6ee7b7 !important; }
+.si-endbar.ready .si-end-st { color: #047857; }
+.si-endbar.ready .si-end-btn { background: #059669; animation: siPulse 1.4s ease-in-out infinite; }
+@keyframes siPulse { 0%,100% { box-shadow: 0 0 0 0 rgba(5,150,105,.45); } 50% { box-shadow: 0 0 0 8px rgba(5,150,105,0); } }
+.si-ready-ic { width: 60px; height: 60px; border-radius: 50%; background: #ecfdf5; color: #059669; display: flex; align-items: center; justify-content: center; font-size: 26px; margin: 0 auto 12px; }
+.si-ready-d { font-size: 13.5px; color: #4b5563; font-weight: 600; margin-top: 8px; line-height: 1.5; }
+.se-fin > .se-fin-who { display: block; font-size: 12px; color: #047857; font-weight: 800; margin-top: 4px; }
+.si-end-st small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.si-end-st { min-width: 0; overflow: hidden; }
