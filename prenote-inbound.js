@@ -48,8 +48,10 @@
       var items = {};
       ((row && row.items) || []).forEach(function (it) {
         var k = pad8(it.art); if (!k) return;
-        if (!items[k]) items[k] = { art: k, name: it.item || "", image: it.image || "", qty: 0 };
+        if (!items[k]) items[k] = { art: k, name: it.item || "", image: it.image || "", qty: 0, pallets: 0, manual: "" };
+        if (it.manual) items[k].manual = String(it.manual);
         items[k].qty += Number(it.pieces) || 0;
+        items[k].pallets += Number(it.pallets) || 0;
       });
       cache[date] = { at: Date.now(), by: row ? row.uploaded_by : "", items: Object.keys(items).map(function (k) { return items[k]; }) };
     } catch (e) { cache[date] = { at: Date.now(), items: [], err: true }; }
@@ -267,13 +269,15 @@
           var dm = dmap[r.it.art] || null;
           var img = r.it.image ? '<img src="' + esc(r.it.image) + '" alt="" loading="lazy" onerror="this.remove()">' : '';
           var who = r.s > 0 && whoMap[r.it.art] ? '<span class="pi-chip who"><i class="fa-solid fa-user-check"></i> ' + esc(whoMap[r.it.art].join(", ")) + '</span>' : '';
+          var manChip = r.it.manual ? '<span class="pi-chip man"><i class="fa-solid fa-pen"></i> 수기 · ' + esc(r.it.manual) + '</span>' : '';
+          var palChip = r.it.pallets ? '<span class="pi-chip pal"><i class="fa-solid fa-pallet"></i> ' + r.it.pallets + '팔렛</span>' : '';
           var stTxt = r.st === "cart" ? '<span class="pi-chip cart">담김 ' + r.c + '</span>' : '';
           var rsChip = r.rs ? '<span class="pi-chip reason" title="' + esc((r.rs.memo || "") + (r.rs.created_by ? ' · ' + r.rs.created_by : '')) + '">' + esc(r.rs.reason) + (r.rs.memo ? ' · ' + esc(r.rs.memo) : '') + '</span>' : '';
           var dmChip = dm ? '<span class="pi-chip dmg">파손 ' + dm.qty + '</span>' : '';
           return '<div class="fn-item pi-row ' + r.st + '" role="button" data-art="' + esc(r.it.art) + '" data-left="' + r.left + '">' +
             '<div class="fn-thumb"><i class="fa-solid fa-couch"></i>' + img + (r.st === "done" ? '<span class="fn-check"><i class="fa-solid fa-check"></i></span>' : '') + '</div>' +
             '<div class="fn-info"><div class="fn-title">' + esc(nm.title) + '</div>' + (nm.desc ? '<div class="fn-desc">' + esc(nm.desc) + '</div>' : '') +
-              '<div class="fn-chips"><span class="fn-art">' + esc(fmtArt(r.it.art)) + '</span>' + stTxt + rsChip + '</div>' + (who ? '<div class="pi-who-row">' + who + '</div>' : '') + '</div>' +
+              '<div class="fn-chips"><span class="fn-art">' + esc(fmtArt(r.it.art)) + '</span>' + palChip + manChip + stTxt + rsChip + '</div>' + (who ? '<div class="pi-who-row">' + who + '</div>' : '') + '</div>' +
             '<div class="fn-right"><div class="fn-qty' + (r.s > 0 ? (r.s < r.need ? ' short' : r.s > r.need ? ' over' : ' ok') : '') + '"><small>수량</small>' +
                 (r.s > 0 ? '<b>' + r.s + '<span class="pi-of">/' + (r.need || 0) + '</span></b>' : '<b>' + (r.need || 0) + '</b>') + '</div>' +
               '<div class="fn-icons"><span class="fn-ico pi-dbtn' + (dm ? ' on' : '') + '" role="button" data-art="' + esc(r.it.art) + '" data-name="' + esc(full || r.it.art) + '" title="파손 수량">파손' + (dm ? ' ' + dm.qty : '') + '</span>' +
@@ -337,7 +341,7 @@
       var s = saved[it.art] || 0, need = it.qty || 0, rs = rmap[it.art], dm = dmap[it.art];
       var full = catName(it.art) || it.name || "";
       var st = need > 0 && s >= need ? (s > need ? "완료(초과)" : "완료") : s > 0 ? "일부 입고" : rs ? "특이사항" : "미입고";
-      return { "입고일": date, "품번": fmtArt(it.art), "품명": full, "예정 수량": need, "입고 수량": s, "차이": s - need, "상태": st, "입고한 사람": (who[it.art] || []).join(", "),
+      return { "입고일": date, "품번": fmtArt(it.art), "품명": full, "예정 수량": need, "팔렛": it.pallets || "", "수기 입력": it.manual || "", "입고 수량": s, "차이": s - need, "상태": st, "입고한 사람": (who[it.art] || []).join(", "),
                "특이사항": rs ? rs.reason : "", "특이사항 메모": rs && rs.memo ? rs.memo : "", "특이사항 남긴 사람": rs ? (rs.created_by || "") : "",
                "파손 수량": dm ? dm.qty : 0, "파손 남긴 사람": dm ? (dm.created_by || "") : "" };
     });
@@ -362,13 +366,13 @@
         ((rr && rr.data) || []).forEach(function (x) { var k = String(x.inbound_date).slice(0, 10); (R[k] = R[k] || {})[pad8(x.artno)] = x; });
         ((dr && dr.data) || []).forEach(function (x) { var k = String(x.inbound_date).slice(0, 10); (D[k] = D[k] || {})[pad8(x.artno)] = x; });
         Object.keys(byDate).sort().forEach(function (dd) {
-          var m = {}; (byDate[dd].items || []).forEach(function (it) { var k = pad8(it.art); if (!k) return; if (!m[k]) m[k] = { art: k, name: it.item || "", qty: 0 }; m[k].qty += Number(it.pieces) || 0; });
+          var m = {}; (byDate[dd].items || []).forEach(function (it) { var k = pad8(it.art); if (!k) return; if (!m[k]) m[k] = { art: k, name: it.item || "", qty: 0, pallets: 0, manual: "" }; m[k].qty += Number(it.pieces) || 0; m[k].pallets += Number(it.pallets) || 0; if (it.manual) m[k].manual = String(it.manual); });
           out = out.concat(rowsFor(dd, Object.keys(m).map(function (k) { return m[k]; }), R[dd] || {}, D[dd] || {}));
         });
         if (!out.length) { toast("내보낼 프리노트가 없어요.", "warning"); return; }
       }
       var ws = XLSX.utils.json_to_sheet(out);
-      ws["!cols"] = [{ wch: 11 }, { wch: 12 }, { wch: 40 }, { wch: 9 }, { wch: 9 }, { wch: 7 }, { wch: 10 }, { wch: 14 }, { wch: 10 }, { wch: 18 }, { wch: 12 }, { wch: 9 }, { wch: 12 }];
+      ws["!cols"] = [{ wch: 11 }, { wch: 12 }, { wch: 40 }, { wch: 9 }, { wch: 6 }, { wch: 10 }, { wch: 9 }, { wch: 7 }, { wch: 10 }, { wch: 14 }, { wch: 10 }, { wch: 18 }, { wch: 12 }, { wch: 9 }, { wch: 12 }];
       var wb = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb, ws, "프리노트 입고");
       XLSX.writeFile(wb, all ? "프리노트_입고_전체_" + selDate() + ".xlsx" : "프리노트_입고_" + date + ".xlsx");
     } catch (e) { toast("엑셀 만들기 실패: " + ((e && e.message) || e), "danger"); }

@@ -287,7 +287,7 @@
 
   // ---------- 수기 입력 (성관 · 지인 · 혜원) ----------
   // 고른 날짜의 최신 목록에 제품·수량을 더해 새 목록으로 저장 (예전 목록은 기록으로 남음) → 매장 입고 '프리노트 입고 예정'에도 바로 나옴
-  var manual = { date: null, list: [] };
+  var manual = { date: null, list: [], pal: 0 };
   function findArt(q) {
     q = String(q || "").trim(); if (!q) return null;
     var k = pad8(q), cat = (typeof masterCatalog !== "undefined" && Array.isArray(masterCatalog)) ? masterCatalog : [];
@@ -297,7 +297,7 @@
   }
   function openManual() {
     if (!isEditor()) { toast("수기 입력은 성관, 지인, 혜원만 할 수 있어요.", "warning"); return; }
-    manual.date = state.selDate || tomorrowStr(); manual.list = [];
+    manual.date = state.selDate || tomorrowStr(); manual.list = []; manual.pal = 0;
     var el = document.getElementById("fn-manual-sheet");
     if (!el) {
       el = document.createElement("div"); el.id = "fn-manual-sheet"; el.className = "tb-sheet-backdrop fn-manual-back";
@@ -315,19 +315,29 @@
     body.innerHTML =
       '<label class="fm-l">입고 날짜</label><input type="date" id="fm-date" class="fm-in" value="' + esc(manual.date) + '">' +
       '<label class="fm-l">아티클 <small>번호 또는 품명</small></label><div class="fm-row"><input type="text" id="fm-art" class="fm-in" placeholder="예: 70331474 · 쿠기스" autocomplete="off">' +
-      '<input type="number" id="fm-qty" class="fm-in fm-qty" inputmode="numeric" min="1" placeholder="수량"><button type="button" class="fm-add" id="fm-add"><i class="fa-solid fa-plus"></i></button></div>' +
+      '<input type="number" id="fm-qty" class="fm-in fm-qty" inputmode="numeric" min="1" placeholder="수량">' +
+      '<button type="button" class="fm-pal' + (manual.pal ? ' on' : '') + '" id="fm-pal" title="누를 때마다 1팔렛씩 (0으로 돌아감)"><i class="fa-solid fa-pallet"></i><span>' + (manual.pal ? manual.pal + '팔렛' : '팔렛') + '</span></button>' +
+      '<button type="button" class="fm-add" id="fm-add">등록</button></div>' +
       '<div class="fm-hint" id="fm-hint">' + (exist ? '이 날짜 목록(' + exist.length + '개)에 더해져요 · 이미 있는 제품은 수량이 바뀌어요' : fmtDay(manual.date) + ' 목록이 아직 없어요 · 새 목록으로 만들어져요') + '</div>' +
       '<div class="fm-list">' + (manual.list.length ? manual.list.map(function (x, i) {
-        return '<div class="fm-item"><div class="fm-nm"><b>' + esc(x.name || "(품명 없음)") + '</b><span>' + esc(fmtArt(x.art)) + '</span></div><b class="fm-q">' + fmtNum(x.pieces) + '</b><button type="button" class="fm-del" data-i="' + i + '" aria-label="빼기"><i class="fa-solid fa-xmark"></i></button></div>';
+        return '<div class="fm-item"><div class="fm-nm"><b>' + esc(x.name || "(품명 없음)") + '</b><span>' + esc(fmtArt(x.art)) + '</span></div><b class="fm-q">' + fmtNum(x.pieces) + '</b>' +
+          '<button type="button" class="fm-pal sm' + (x.pallets ? ' on' : '') + '" data-pi="' + i + '" title="팔렛 수 바꾸기"><i class="fa-solid fa-pallet"></i><span>' + (x.pallets ? x.pallets + '팔렛' : '팔렛') + '</span></button>' +
+          '<button type="button" class="fm-del" data-i="' + i + '" aria-label="빼기"><i class="fa-solid fa-xmark"></i></button></div>';
       }).join("") : '<div class="fm-empty">추가한 제품이 없어요</div>') + '</div>' +
       '<div class="fm-btns"><button type="button" class="fm-cancel">취소</button><button type="button" class="fm-save" id="fm-save"' + (manual.list.length ? '' : ' disabled') + '>' + (manual.list.length ? manual.list.length + '개 저장' : '저장') + '</button></div>';
     var add = function () {
       var a = document.getElementById("fm-art"), q = document.getElementById("fm-qty"), f = findArt(a.value), n = Math.round(num(q.value));
-      if (!f) { toast("아티클을 찾지 못했어요. 8자리 번호를 입력해 주세요.", "warning"); a.focus(); return; }
-      if (!(n > 0)) { toast("수량을 입력해 주세요.", "warning"); q.focus(); return; }
+      var bad = function (el, msg) {
+        el.classList.remove("fm-bad"); void el.offsetWidth; el.classList.add("fm-bad");
+        var h = document.getElementById("fm-hint"); if (h) { h.textContent = msg; h.classList.add("fm-hint-bad"); }
+        el.focus();
+        el.addEventListener("input", function clr() { el.classList.remove("fm-bad"); if (h) h.classList.remove("fm-hint-bad"); el.removeEventListener("input", clr); });
+      };
+      if (!f) { bad(a, "⚠ 아티클 번호(8자리)나 품명을 입력해 주세요"); return; }
+      if (!(n > 0)) { bad(q, "⚠ 수량을 입력해 주세요"); return; }
       var old = manual.list.find(function (x) { return x.art === f.art; });
-      if (old) old.pieces = n; else manual.list.push({ art: f.art, name: f.name, pieces: n });
-      renderManual(); var a2 = document.getElementById("fm-art"); if (a2) a2.focus();
+      if (old) { old.pieces = n; old.pallets = manual.pal; } else manual.list.push({ art: f.art, name: f.name, pieces: n, pallets: manual.pal });
+      manual.pal = 0; renderManual(); var a2 = document.getElementById("fm-art"); if (a2) a2.focus();
     };
     body.querySelector("#fm-add").onclick = add;
     body.querySelector("#fm-art").onkeydown = function (e) { if (e.key === "Enter") { e.preventDefault(); document.getElementById("fm-qty").focus(); } };
@@ -337,6 +347,10 @@
       if (h && f && f.name) h.textContent = "→ " + f.name + " (" + fmtArt(f.art) + ")";
     };
     body.querySelector("#fm-date").onchange = function () { manual.date = this.value || manual.date; renderManual(); };
+    var keep = function () { var a = document.getElementById("fm-art"), q = document.getElementById("fm-qty"); return [a ? a.value : "", q ? q.value : ""]; };
+    var back = function (v) { var a = document.getElementById("fm-art"), q = document.getElementById("fm-qty"); if (a) a.value = v[0]; if (q) q.value = v[1]; };
+    body.querySelector("#fm-pal").onclick = function () { var v = keep(); manual.pal = manual.pal >= 9 ? 0 : manual.pal + 1; renderManual(); back(v); };
+    Array.prototype.forEach.call(body.querySelectorAll(".fm-pal[data-pi]"), function (b) { b.onclick = function () { var v = keep(), x = manual.list[Number(b.dataset.pi)]; x.pallets = (x.pallets || 0) >= 9 ? 0 : (x.pallets || 0) + 1; renderManual(); back(v); }; });
     Array.prototype.forEach.call(body.querySelectorAll(".fm-del"), function (b) { b.onclick = function () { manual.list.splice(Number(b.dataset.i), 1); renderManual(); }; });
     body.querySelector("#fm-save").onclick = saveManual;
   }
@@ -351,6 +365,7 @@
       manual.list.forEach(function (x) {
         var i = base.findIndex(function (b) { return pad8(b.art) === x.art; });
         var row = { art: x.art, item: x.name || (i >= 0 ? base[i].item : ""), image: i >= 0 ? (base[i].image || "") : "", pieces: x.pieces, manual: who };
+        if (x.pallets) row.pallets = x.pallets; else if (i >= 0 && base[i].pallets) row.pallets = 0;
         if (i >= 0) { base[i] = Object.assign({}, base[i], row); changed++; } else { base.push(row); added++; }
       });
       var r = await c.from(T).insert([{ file_name: "수기 입력", row_count: base.length, items: base, uploaded_by: me(), target_date: date }]).select();
@@ -584,7 +599,7 @@
         '<div class="fn-thumb"><i class="fa-solid fa-couch"></i>' + img + (done ? '<span class="fn-check"><i class="fa-solid fa-check"></i></span>' : '') + '</div>' +
         '<div class="fn-info"><div class="fn-title">' + (isNew ? '<span class="fn-new">새입고</span>' : '') + esc(nm.title) + '</div>' +
           (nm.desc ? '<div class="fn-desc">' + esc(nm.desc) + '</div>' : '') +
-          '<div class="fn-chips"><span class="fn-art">' + esc(fmtArt(x.art)) + '</span>' + (hfb ? '<span class="fn-loc">' + esc(hfb) + '</span>' : '') + (x.manual ? '<span class="fn-manual-chip" title="' + esc(nmOf(x.manual)) + ' 수기 입력"><i class="fa-solid fa-pen"></i> 수기 · ' + esc(nmOf(x.manual)) + '</span>' : '') + '</div>' +
+          '<div class="fn-chips"><span class="fn-art">' + esc(fmtArt(x.art)) + '</span>' + (hfb ? '<span class="fn-loc">' + esc(hfb) + '</span>' : '') + (x.manual ? '<span class="fn-manual-chip" title="' + esc(nmOf(x.manual)) + ' 수기 입력"><i class="fa-solid fa-pen"></i> 수기 · ' + esc(x.manual) + '</span>' : '') + (x.pallets ? '<span class="fn-pal-chip"><i class="fa-solid fa-pallet"></i> ' + x.pallets + '팔렛</span>' : '') + '</div>' +
           doneLine(x.art, done) + '</div>' +
         '<div class="fn-right"><div class="fn-qty"><small>수량</small><b>' + fmtNum(x.pieces || 0) + '</b></div>' +
           '<div class="fn-icons">' + (st > 0 ? '<span class="fn-ico" title="창고 재고 ' + st + '개' + (loc && loc !== "미지정" ? ' · ' + esc(zl(loc)) : '') + '"><i class="fa-solid fa-warehouse"></i>' + st + '</span>' : '') +

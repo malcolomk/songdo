@@ -1052,3 +1052,22 @@ body.si-started #tab-store-inbound { padding-bottom: 80px; }
 .fm-cancel { flex: 0 0 34%; background: #fff; border: 1.5px solid #e5e7eb; color: #111; }
 .fm-save { flex: 1; background: #111; border: 0; color: #fff; }
 .fm-save:disabled { background: #e5e7eb; color: #9ca3af; }
+/* 프리노트 수기 입력: 팔렛 (2027-01-02) */
+.fm-pal { height: 44px; flex: none; border: 1.5px solid #e5e7eb; background: #fff; color: #111; border-radius: 12px; padding: 0 10px; font-size: 13px; font-weight: 900; cursor: pointer; font-family: inherit; display: inline-flex; align-items: center; gap: 5px; white-space: nowrap; }
+.fm-pal i { font-size: 13px; color: #9ca3af; }
+.fm-pal.on { background: #fff8d6; border-color: #f59e0b; color: #b45309; }
+.fm-pal.on i { color: #b45309; }
+.fm-pal.sm { height: 30px; padding: 0 8px; font-size: 11.5px; border-radius: 999px; }
+.fm-row .fm-qty { width: 70px !important; }
+.fn-pal-chip, .pi-chip.pal { display: inline-flex; align-items: center; gap: 3px; font-size: 10.5px !important; font-weight: 800 !important; color: #b45309 !important; background: #fff8d6 !important; padding: 1px 7px !important; border-radius: 999px !important; border: 0 !important; }
+/* 수기 입력 창: 내용만큼만 · 뒤 배경 흐리게 · [등록] */
+.fn-manual-back { background: rgba(17,17,17,.35) !important; backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px); }
+.fn-manual-back .fn-manual-box { height: auto !important; min-height: 0 !important; max-height: 88vh !important; }
+.fn-manual-back .fn-manual-box .tb-sheet-scroll { flex: 0 1 auto !important; max-height: calc(88vh - 60px); overflow-y: auto; }
+.fm-add { width: auto !important; padding: 0 14px !important; font-size: 14px !important; font-weight: 900; font-family: inherit; white-space: nowrap; }
+.pi-chip.man { display: inline-flex; align-items: center; gap: 3px; font-size: 10.5px !important; font-weight: 800 !important; color: #7c3aed !important; background: #f3e8ff !important; padding: 1px 7px !important; border-radius: 999px !important; border: 0 !important; }
+/* 수기 입력: 빈 칸이면 빨간 테두리 + 흔들림 */
+.fm-in.fm-bad { border-color: #dc2626 !important; background: #fef2f2 !important; animation: fmShake .42s ease; }
+.fm-in.fm-bad::placeholder { color: #dc2626; font-weight: 800; }
+@keyframes fmShake { 0%,100% { transform: translateX(0); } 20% { transform: translateX(-6px); } 40% { transform: translateX(6px); } 60% { transform: translateX(-4px); } 80% { transform: translateX(4px); } }
+.fm-hint.fm-hint-bad { color: #dc2626 !important; font-weight: 900; }
