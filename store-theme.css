@@ -1071,3 +1071,4 @@ body.si-started #tab-store-inbound { padding-bottom: 80px; }
 .fm-in.fm-bad::placeholder { color: #dc2626; font-weight: 800; }
 @keyframes fmShake { 0%,100% { transform: translateX(0); } 20% { transform: translateX(-6px); } 40% { transform: translateX(6px); } 60% { transform: translateX(-4px); } 80% { transform: translateX(4px); } }
 .fm-hint.fm-hint-bad { color: #dc2626 !important; font-weight: 900; }
+.se-tag.extra { background: #e0e7ff; color: #3730a3; }

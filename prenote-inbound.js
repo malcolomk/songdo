@@ -335,6 +335,18 @@
   }
 
   // ---------- 엑셀: 선택일 / 전체 (예정 · 입고 · 차이 · 상태 · 특이사항 · 파손) ----------
+  // 프리노트 예정에 없는데 매장 입고로 저장된 제품
+  function extrasFor(date, items) {
+    var saved = savedQty(date), who = savedUsers(date), inList = {}, out = [];
+    (items || []).forEach(function (it) { inList[pad8(it.art)] = 1; });
+    var names = {};
+    try { (typeof storeInboundLogs !== "undefined" && Array.isArray(storeInboundLogs) ? storeInboundLogs : []).forEach(function (l) { var k = pad8(l.artNo || l.artno); if (!names[k]) names[k] = l.artName || l.artname || ""; }); } catch (e) {}
+    Object.keys(saved).forEach(function (k) {
+      if (inList[k] || !(saved[k] > 0)) return;
+      out.push({ art: k, name: catName(k) || names[k] || "", s: saved[k], users: who[k] || [] });
+    });
+    return out.sort(function (a, b) { return b.s - a.s; });
+  }
   function rowsFor(date, items, rmap, dmap) {
     var saved = savedQty(date), who = savedUsers(date);
     return items.map(function (it) {
@@ -344,7 +356,10 @@
       return { "입고일": date, "품번": fmtArt(it.art), "품명": full, "예정 수량": need, "팔렛": it.pallets || "", "수기 입력": it.manual || "", "입고 수량": s, "차이": s - need, "상태": st, "입고한 사람": (who[it.art] || []).join(", "),
                "특이사항": rs ? rs.reason : "", "특이사항 메모": rs && rs.memo ? rs.memo : "", "특이사항 남긴 사람": rs ? (rs.created_by || "") : "",
                "파손 수량": dm ? dm.qty : 0, "파손 남긴 사람": dm ? (dm.created_by || "") : "" };
-    });
+    }).concat(extrasFor(date, items).map(function (x) {
+      return { "입고일": date, "품번": fmtArt(x.art), "품명": x.name, "예정 수량": 0, "팔렛": "", "수기 입력": "", "입고 수량": x.s, "차이": x.s, "상태": "예정 외",
+               "입고한 사람": x.users.join(", "), "특이사항": "", "특이사항 메모": "", "특이사항 남긴 사람": "", "파손 수량": 0, "파손 남긴 사람": "" };
+    }));
   }
   async function exportXls(all) {
     if (typeof XLSX === "undefined") { toast("엑셀 기능을 불러오는 중이에요. 잠시 후 다시 해 주세요.", "warning"); return; }
@@ -408,6 +423,11 @@
       if (!tags.length) return;
       var full = catName(it.art) || it.name || "";
       out.push({ art: it.art, artFmt: fmtArt(it.art), name: splitName(full, it.name), image: it.image || "", s: s, need: need, users: who[it.art] || [], tags: tags });
+    });
+    extrasFor(date, data.items).forEach(function (x) {
+      var dm = dmap[x.art], tags = [{ k: "extra", t: "예정 외 입고 +" + x.s }];
+      if (dm && dm.qty > 0) tags.push({ k: "dmg", t: "파손 " + dm.qty });
+      out.push({ art: x.art, artFmt: fmtArt(x.art), name: splitName(x.name, ""), image: "", s: x.s, need: 0, users: x.users, tags: tags });
     });
     var cartN = 0; Object.keys(cart).forEach(function (k) { cartN += cart[k]; });
     return { date: date, label: fmtDay(date), loading: false, total: data.items.length, items: out, cartQty: cartN };
