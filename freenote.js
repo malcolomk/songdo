@@ -5,12 +5,13 @@
 (function () {
   "use strict";
 
-  var T = "freenote_uploads", MANAGERS = ["jipar5", "sunggwan"];
+  var T = "freenote_uploads", MANAGERS = ["jipar5", "sunggwan"], EDITORS = ["sunggwan", "jipar5", "hycho30"];   // EDITORS: 수기 입력 가능 (성관, 지인, 혜원)
   var state = { cur: null, metas: [], selDate: null, q: "", loaded: false, done: {}, isNew: {}, sort: (function () { try { return localStorage.getItem("fn_sort") || "qty"; } catch (e) { return "qty"; } })() };   // isNew: { artno: set_by }   // done: { artno: done_by }
 
   function esc(v) { return String(v == null ? "" : v).replace(/[&<>"']/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]; }); }
   function me() { try { return (window.currentUser || (typeof currentUser !== "undefined" ? currentUser : "") || "").trim(); } catch (e) { return ""; } }
   function isManager() { return MANAGERS.indexOf(me().toLowerCase()) !== -1; }
+  function isEditor() { return EDITORS.indexOf(me().toLowerCase()) !== -1; }
   function client() { try { return typeof supabaseClient !== "undefined" ? supabaseClient : null; } catch (e) { return null; } }
   function toast(m, t) { if (typeof showToast === "function") showToast(m, t || "info"); }
   function pad8(v) { var d = String(v == null ? "" : v).replace(/\D/g, ""); return d && d.length <= 8 ? d.padStart(8, "0") : d; }
@@ -284,6 +285,86 @@
     }
   }
 
+  // ---------- 수기 입력 (성관 · 지인 · 혜원) ----------
+  // 고른 날짜의 최신 목록에 제품·수량을 더해 새 목록으로 저장 (예전 목록은 기록으로 남음) → 매장 입고 '프리노트 입고 예정'에도 바로 나옴
+  var manual = { date: null, list: [] };
+  function findArt(q) {
+    q = String(q || "").trim(); if (!q) return null;
+    var k = pad8(q), cat = (typeof masterCatalog !== "undefined" && Array.isArray(masterCatalog)) ? masterCatalog : [];
+    var m = k.length === 8 ? cat.find(function (x) { return pad8(x.artNo || x.artno) === k; }) : null;
+    if (!m && q.replace(/\d/g, "").trim().length >= 2) { var lq = q.toLowerCase(); m = cat.find(function (x) { return String(x.artName || x.artname || "").toLowerCase().indexOf(lq) >= 0; }); }
+    return m ? { art: pad8(m.artNo || m.artno), name: m.artName || m.artname || "" } : (k.length === 8 ? { art: k, name: "" } : null);
+  }
+  function openManual() {
+    if (!isEditor()) { toast("수기 입력은 성관, 지인, 혜원만 할 수 있어요.", "warning"); return; }
+    manual.date = state.selDate || tomorrowStr(); manual.list = [];
+    var el = document.getElementById("fn-manual-sheet");
+    if (!el) {
+      el = document.createElement("div"); el.id = "fn-manual-sheet"; el.className = "tb-sheet-backdrop fn-manual-back";
+      el.innerHTML = '<div class="tb-sheet fn-manual-box" role="dialog" aria-modal="true"><div class="tb-sheet-top"><span class="tb-sheet-step"><i class="fa-solid fa-pen"></i> 프리노트 수기 입력</span>' +
+        '<button type="button" class="tb-sheet-close" aria-label="닫기"><i class="fa-solid fa-xmark"></i></button></div><div class="tb-sheet-scroll" id="fn-manual-body"></div></div>';
+      el.addEventListener("click", function (e) { if (e.target === el || e.target.closest(".tb-sheet-close") || e.target.closest(".fm-cancel")) el.classList.remove("active"); });
+      document.body.appendChild(el);
+    }
+    renderManual(); el.classList.add("active");
+    setTimeout(function () { var a = document.getElementById("fm-art"); if (a) a.focus(); }, 80);
+  }
+  function renderManual() {
+    var body = document.getElementById("fn-manual-body"); if (!body) return;
+    var exist = state.cur && state.cur._date === manual.date ? (state.cur.items || []) : null;
+    body.innerHTML =
+      '<label class="fm-l">입고 날짜</label><input type="date" id="fm-date" class="fm-in" value="' + esc(manual.date) + '">' +
+      '<label class="fm-l">아티클 <small>번호 또는 품명</small></label><div class="fm-row"><input type="text" id="fm-art" class="fm-in" placeholder="예: 70331474 · 쿠기스" autocomplete="off">' +
+      '<input type="number" id="fm-qty" class="fm-in fm-qty" inputmode="numeric" min="1" placeholder="수량"><button type="button" class="fm-add" id="fm-add"><i class="fa-solid fa-plus"></i></button></div>' +
+      '<div class="fm-hint" id="fm-hint">' + (exist ? '이 날짜 목록(' + exist.length + '개)에 더해져요 · 이미 있는 제품은 수량이 바뀌어요' : fmtDay(manual.date) + ' 목록이 아직 없어요 · 새 목록으로 만들어져요') + '</div>' +
+      '<div class="fm-list">' + (manual.list.length ? manual.list.map(function (x, i) {
+        return '<div class="fm-item"><div class="fm-nm"><b>' + esc(x.name || "(품명 없음)") + '</b><span>' + esc(fmtArt(x.art)) + '</span></div><b class="fm-q">' + fmtNum(x.pieces) + '</b><button type="button" class="fm-del" data-i="' + i + '" aria-label="빼기"><i class="fa-solid fa-xmark"></i></button></div>';
+      }).join("") : '<div class="fm-empty">추가한 제품이 없어요</div>') + '</div>' +
+      '<div class="fm-btns"><button type="button" class="fm-cancel">취소</button><button type="button" class="fm-save" id="fm-save"' + (manual.list.length ? '' : ' disabled') + '>' + (manual.list.length ? manual.list.length + '개 저장' : '저장') + '</button></div>';
+    var add = function () {
+      var a = document.getElementById("fm-art"), q = document.getElementById("fm-qty"), f = findArt(a.value), n = Math.round(num(q.value));
+      if (!f) { toast("아티클을 찾지 못했어요. 8자리 번호를 입력해 주세요.", "warning"); a.focus(); return; }
+      if (!(n > 0)) { toast("수량을 입력해 주세요.", "warning"); q.focus(); return; }
+      var old = manual.list.find(function (x) { return x.art === f.art; });
+      if (old) old.pieces = n; else manual.list.push({ art: f.art, name: f.name, pieces: n });
+      renderManual(); var a2 = document.getElementById("fm-art"); if (a2) a2.focus();
+    };
+    body.querySelector("#fm-add").onclick = add;
+    body.querySelector("#fm-art").onkeydown = function (e) { if (e.key === "Enter") { e.preventDefault(); document.getElementById("fm-qty").focus(); } };
+    body.querySelector("#fm-qty").onkeydown = function (e) { if (e.key === "Enter") { e.preventDefault(); add(); } };
+    body.querySelector("#fm-art").oninput = function () {
+      var f = findArt(this.value), h = document.getElementById("fm-hint");
+      if (h && f && f.name) h.textContent = "→ " + f.name + " (" + fmtArt(f.art) + ")";
+    };
+    body.querySelector("#fm-date").onchange = function () { manual.date = this.value || manual.date; renderManual(); };
+    Array.prototype.forEach.call(body.querySelectorAll(".fm-del"), function (b) { b.onclick = function () { manual.list.splice(Number(b.dataset.i), 1); renderManual(); }; });
+    body.querySelector("#fm-save").onclick = saveManual;
+  }
+  async function saveManual() {
+    var c = client(); if (!c || !manual.list.length) return;
+    var btn = document.getElementById("fm-save"); if (btn) { btn.disabled = true; btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> 저장 중…'; }
+    try {
+      var date = manual.date, base = [];
+      var r0 = await c.from(T).select("items,target_date").eq("target_date", date).order("created_at", { ascending: false }).limit(1);
+      if (!r0.error && r0.data && r0.data[0]) base = (r0.data[0].items || []).slice();
+      var who = me().toLowerCase(), changed = 0, added = 0;
+      manual.list.forEach(function (x) {
+        var i = base.findIndex(function (b) { return pad8(b.art) === x.art; });
+        var row = { art: x.art, item: x.name || (i >= 0 ? base[i].item : ""), image: i >= 0 ? (base[i].image || "") : "", pieces: x.pieces, manual: who };
+        if (i >= 0) { base[i] = Object.assign({}, base[i], row); changed++; } else { base.push(row); added++; }
+      });
+      var r = await c.from(T).insert([{ file_name: "수기 입력", row_count: base.length, items: base, uploaded_by: me(), target_date: date }]).select();
+      if (r.error) throw r.error;
+      document.getElementById("fn-manual-sheet").classList.remove("active");
+      toast("✅ " + fmtDay(date) + " 프리노트에 수기로 " + (added ? added + "개 추가" : "") + (added && changed ? " · " : "") + (changed ? changed + "개 수량 변경" : "") + "했어요", "success");
+      state.selDate = date; state.cur = null; await load(); await selectDate(date);
+    } catch (e) {
+      var msg = String((e && e.message) || e);
+      toast(/row-level security/i.test(msg) ? "수기 입력 권한이 없어요. DB 설정(38_프리노트_수기입력.sql)을 먼저 실행해 주세요." : "저장 실패: " + msg, "danger");
+      if (btn) { btn.disabled = false; btn.textContent = manual.list.length + "개 저장"; }
+    }
+  }
+
   // ---------- 오늘 할일 카드 ----------
   function ensureCard() {
     var a = document.getElementById("menu-item-freenote"); if (a) return a;
@@ -323,6 +404,7 @@
     el.querySelector("#fn-body").addEventListener("input", function (e) { if (e.target.id === "fn-q") { state.q = e.target.value.trim().toLowerCase(); renderRows(); } });
     el.querySelector("#fn-body").addEventListener("click", function (e) {
       if (e.target.closest("#fn-upload-btn")) { document.getElementById("fn-file").click(); return; }
+      if (e.target.closest("#fn-manual-btn")) { openManual(); return; }
       var go = e.target.closest(".fn-go"); if (go) { e.stopPropagation(); goStock(go.dataset.art); return; }
       var nv = e.target.closest(".fn-dnav"); if (nv) { var i = state.metas.findIndex(function (m) { return m._date === state.selDate; }) + Number(nv.dataset.nav); if (state.metas[i]) selectDate(state.metas[i]._date); return; }
       if (e.target.closest("#fn-dchange")) { changeDate(); return; }
@@ -456,7 +538,8 @@
     document.getElementById("fn-step").innerHTML = '<i class="fa-solid fa-note-sticky"></i> Songdo Prenote';
     var idx = state.metas.findIndex(function (m) { return m._date === state.selDate; });
     var dateBar = cur ? '<div class="fn-datebar"><span class="fn-dlabel"><i class="fa-regular fa-calendar"></i> ' + esc(dayIn(cur._date)) + '</span></div>' : '';
-    var tools = (isManager() ? '<button type="button" class="fn-upload" id="fn-upload-btn"><i class="fa-solid fa-file-arrow-up"></i> ' + (cur ? '새 파일' : '파일 올리기') + '</button>' : '');
+    var tools = (isManager() ? '<button type="button" class="fn-upload" id="fn-upload-btn"><i class="fa-solid fa-file-arrow-up"></i> ' + (cur ? '새 파일' : '파일 올리기') + '</button>' : '') +
+      (isEditor() ? '<button type="button" class="fn-upload fn-manual" id="fn-manual-btn"><i class="fa-solid fa-pen"></i> 수기 입력</button>' : '');
     var head = cur
       ? '<div class="fn-progress"><b>' + doneN + ' / ' + items.length + '</b> 완료<div class="fn-bar"><i style="width:' + (items.length ? Math.round(doneN / items.length * 100) : 0) + '%"></i></div></div>'
       : '<div class="fn-progress empty">아직 올라온 목록이 없어요.' + (isManager() ? '<small>Fixa 보고서 표 ⋮ → 데이터 내보내기(CSV 또는 엑셀) 파일을 올려 주세요.</small>' : '') + '</div>';
@@ -501,7 +584,7 @@
         '<div class="fn-thumb"><i class="fa-solid fa-couch"></i>' + img + (done ? '<span class="fn-check"><i class="fa-solid fa-check"></i></span>' : '') + '</div>' +
         '<div class="fn-info"><div class="fn-title">' + (isNew ? '<span class="fn-new">새입고</span>' : '') + esc(nm.title) + '</div>' +
           (nm.desc ? '<div class="fn-desc">' + esc(nm.desc) + '</div>' : '') +
-          '<div class="fn-chips"><span class="fn-art">' + esc(fmtArt(x.art)) + '</span>' + (hfb ? '<span class="fn-loc">' + esc(hfb) + '</span>' : '') + '</div>' +
+          '<div class="fn-chips"><span class="fn-art">' + esc(fmtArt(x.art)) + '</span>' + (hfb ? '<span class="fn-loc">' + esc(hfb) + '</span>' : '') + (x.manual ? '<span class="fn-manual-chip" title="' + esc(nmOf(x.manual)) + ' 수기 입력"><i class="fa-solid fa-pen"></i> 수기 · ' + esc(nmOf(x.manual)) + '</span>' : '') + '</div>' +
           doneLine(x.art, done) + '</div>' +
         '<div class="fn-right"><div class="fn-qty"><small>수량</small><b>' + fmtNum(x.pieces || 0) + '</b></div>' +
           '<div class="fn-icons">' + (st > 0 ? '<span class="fn-ico" title="창고 재고 ' + st + '개' + (loc && loc !== "미지정" ? ' · ' + esc(zl(loc)) : '') + '"><i class="fa-solid fa-warehouse"></i>' + st + '</span>' : '') +
