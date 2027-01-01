@@ -127,7 +127,7 @@
       state.selDate = newest ? metaDate(newest) : null;
       await loadSelected();
       state.loaded = true;
-      await Promise.all([loadDone(), loadNew()]);
+      await Promise.all([loadDone(), loadNew(), loadRsv()]);
     } catch (e) { console.warn("freenote load", e); }
     renderCard(); if (isOpen()) renderList();
   }
@@ -139,6 +139,26 @@
       if (r.error) throw r.error;
       state.cur = r.data && r.data[0] ? Object.assign({}, r.data[0], { _date: m._date }) : null;
     } else state.cur._date = m._date;
+    await loadDock(m._date);
+  }
+  // 전날 매장 입고에서 '도크 대기'로 남긴 제품 → 이 날짜 목록에 같이 보여줌 (저장된 목록은 안 바뀜)
+  async function loadDock(date) {
+    state.dock = []; var c = client(); if (!c || !date) return;
+    try {
+      var r = await c.from("prenote_inbound_reasons").select("artno,carry_qty,created_by").eq("inbound_date", addDays(date, -1)).eq("reason", "도크 대기");
+      if (!r.error) state.dock = (r.data || []).map(function (x) { return { art: pad8(x.artno), qty: Number(x.carry_qty) || 1, by: x.created_by || "", from: addDays(date, -1) }; });
+    } catch (e) {}
+  }
+  function viewItems() {
+    var base = state.cur ? (state.cur.items || []) : [];
+    if (!state.dock || !state.dock.length) return base;
+    var out = base.map(function (x) { return x; });
+    state.dock.forEach(function (d) {
+      var i = out.findIndex(function (x) { return pad8(x.art) === d.art; });
+      if (i >= 0) out[i] = Object.assign({}, out[i], { pieces: (Number(out[i].pieces) || 0) + d.qty, dock: d });
+      else out.push({ art: d.art, item: "", image: "", pieces: d.qty, dock: d });
+    });
+    return out;
   }
   async function selectDate(d) {
     state.selDate = d; state.q = "";
@@ -266,6 +286,20 @@
       // 같은 날짜 목록이 이미 있어도 묻지 않고 새 파일로 바꿈 (예전 목록은 기록으로 남음)
       //  ※ 확인창(confirm)은 브라우저에서 '대화상자 차단'이 켜져 있으면 바로 '취소'로 처리돼 아무 일도 안 일어나는 문제가 있었음
       var replaced = state.metas.some(function (m) { return m._date === date; });
+      // 예약(수기 입력) 유지: 같은 날짜 최신 목록의 수기 제품을 새 파일에도 그대로 붙임
+      var kept = 0;
+      try {
+        var rp = await c.from(T).select("items").eq("target_date", date).order("created_at", { ascending: false }).limit(1);
+        var prevItems = (!rp.error && rp.data && rp.data[0] && rp.data[0].items) || [];
+        prevItems.forEach(function (m) {
+          if (!m || !m.manual) return;
+          var k = pad8(m.art), i = items.findIndex(function (x) { return pad8(x.art) === k; });
+          var row = Object.assign({}, m);
+          if (i >= 0) { row.image = row.image || items[i].image || ""; row.orig = { pieces: items[i].pieces, pallets: items[i].pallets || 0 }; items[i] = Object.assign({}, items[i], row); }
+          else { delete row.orig; items.push(row); }
+          kept++;
+        });
+      } catch (e) {}
       var row = { file_name: file.name, row_count: items.length, items: items, uploaded_by: me(), target_date: date };
       var r = await c.from(T).insert([row]).select();
       if (r.error && /target_date/i.test(String(r.error.message))) {
@@ -274,7 +308,7 @@
         r = await c.from(T).insert([row]).select();
       }
       if (r.error) throw r.error;
-      var okMsg = "✅ Songdo Prenote를 " + (replaced ? "새 파일로 바꿨어요" : "올렸어요") + " · " + fmtDay(date) + " 입고 · " + items.length + "개 아티클";
+      var okMsg = "✅ Songdo Prenote를 " + (replaced ? "새 파일로 바꿨어요" : "올렸어요") + " · " + fmtDay(date) + " 입고 · " + items.length + "개 아티클" + (kept ? " (미리 예약한 수기 " + kept + "개 포함)" : "");
       toast(okMsg, "success"); setUpMsg("ok", okMsg);
       state.selDate = date; state.cur = null; await load();
     } catch (e) {
@@ -283,6 +317,62 @@
       toast(/relation .*freenote_uploads|freenote_uploads.*does not exist|404/i.test(msg) ? "DB 설정(23_프리노트.sql)을 먼저 실행해 주세요." : /row-level security/i.test(msg) ? "올리기 권한이 없어요 (jipar5, sunggwan만 가능)." : "올리기 실패: " + msg, "danger");
       renderList();
     }
+  }
+
+  // ---------- 입고 예약된 제품: 오늘 이후 날짜의 수기 입력 + 도크 대기로 넘어갈 제품 ----------
+  async function loadRsv() {
+    var c = client(); state.rsv = []; if (!c) return;
+    var today = todayStr(), out = [];
+    try {
+      var r = await c.from(T).select("id,target_date,created_at,items").gt("target_date", today).order("created_at", { ascending: false }).limit(60);
+      var seen = {};
+      if (!r.error) (r.data || []).forEach(function (u) {
+        var d = String(u.target_date).slice(0, 10); if (seen[d]) return; seen[d] = 1;
+        (u.items || []).forEach(function (x) { if (x && x.manual) out.push({ date: d, art: pad8(x.art), name: x.item || "", pieces: Number(x.pieces) || 0, pallets: x.pallets || 0, by: x.manual, kind: "manual" }); });
+      });
+      var rd = await c.from("prenote_inbound_reasons").select("inbound_date,artno,carry_qty,created_by").eq("reason", "도크 대기").gte("inbound_date", addDays(today, -1));
+      var got = {};   // 넘어간 날 이미 매장 입고로 받은 건 빼기
+      try { (typeof storeInboundLogs !== "undefined" && Array.isArray(storeInboundLogs) ? storeInboundLogs : []).forEach(function (l) { if (l.type && l.type !== "매장입고") return; var k = String(l.date || "").slice(0, 10) + "|" + pad8(l.artNo || l.artno); got[k] = (got[k] || 0) + (Number(l.qty) || 0); }); } catch (e) {}
+      if (!rd.error) (rd.data || []).forEach(function (x) {
+        if (!x.inbound_date) return;
+        var to = addDays(String(x.inbound_date).slice(0, 10), 1), q = Number(x.carry_qty) || 1;
+        if ((got[to + "|" + pad8(x.artno)] || 0) >= q) return;
+        out.push({ date: to, art: pad8(x.artno), name: "", pieces: q, pallets: 0, by: x.created_by || "", kind: "dock", from: String(x.inbound_date).slice(0, 10) });
+      });
+    } catch (e) {}
+    out.sort(function (a, b) { return a.date < b.date ? -1 : a.date > b.date ? 1 : b.pieces - a.pieces; });
+    state.rsv = out;
+  }
+  function openRsv(kind) {
+    kind = kind || "manual";
+    var el = document.getElementById("fn-rsv-sheet");
+    if (!el) {
+      el = document.createElement("div"); el.id = "fn-rsv-sheet"; el.className = "tb-sheet-backdrop fn-manual-back";
+      el.innerHTML = '<div class="tb-sheet fn-manual-box" role="dialog" aria-modal="true"><div class="tb-sheet-top"><span class="tb-sheet-step"><i class="fa-regular fa-calendar-check"></i> 입고 예약된 제품</span>' +
+        '<button type="button" class="tb-sheet-close" aria-label="닫기"><i class="fa-solid fa-xmark"></i></button></div><div class="tb-sheet-scroll" id="fn-rsv-body"></div></div>';
+      el.addEventListener("click", function (e) {
+        if (e.target === el || e.target.closest(".tb-sheet-close")) { el.classList.remove("active"); return; }
+        var g = e.target.closest(".rv-date[data-d]"); if (g && state.metas.some(function (m) { return m._date === g.dataset.d; })) { el.classList.remove("active"); selectDate(g.dataset.d); }
+      });
+      document.body.appendChild(el);
+    }
+    var list = (state.rsv || []).filter(function (x) { return x.kind === kind; }), html = "", last = "";
+    var step = el.querySelector(".tb-sheet-step"); if (step) step.innerHTML = kind === "dock" ? '<i class="fa-solid fa-truck-ramp-box"></i> 도크 대기 제품' : '<i class="fa-regular fa-calendar-check"></i> 입고 예약된 제품';
+    if (!list.length) html = kind === "dock" ? '<div class="fm-empty">도크 대기 중인 제품이 없어요</div>' : '<div class="fm-empty">오늘 이후로 예약된 제품이 없어요<br><small>팔렛 제품은 [수기 입력]에서 날짜를 내일·모레로 골라 미리 넣어 주세요</small></div>';
+    else list.forEach(function (x) {
+      if (x.date !== last) {
+        last = x.date;
+        var has = state.metas.some(function (m) { return m._date === x.date; });
+        html += (html ? '</div>' : '') + '<div class="rv-date' + (has ? ' go' : '') + '" data-d="' + x.date + '"><i class="fa-regular fa-calendar"></i> ' + esc(dayIn(x.date)) + (has ? ' <small>목록 보기 ›</small>' : ' <small>목록 올라오기 전 · 파일 올리면 같이 들어가요</small>') + '</div><div class="fm-list">';
+      }
+      var c = catalog(x.art), nm = (c && (c.artName || c.artname)) || x.name || "(품명 없음)";
+      html += '<div class="fm-item"><div class="fm-nm"><b>' + esc(nm) + '</b><span>' + esc(fmtArt(x.art)) + ' · ' +
+        (x.kind === "dock" ? '<em class="rv-dock"><i class="fa-solid fa-truck-ramp-box"></i> ' + esc(fmtDay(x.from)) + ' 도크 대기 · ' + esc(x.by) + '</em>' : '<em class="rv-man"><i class="fa-solid fa-pen"></i> 수기 · ' + esc(x.by) + '</em>') + '</span></div>' +
+        (x.pallets ? '<span class="fn-pal-chip"><i class="fa-solid fa-pallet"></i> ' + x.pallets + '팔렛</span>' : '') + '<b class="fm-q">' + fmtNum(x.pieces) + '</b></div>';
+    });
+    if (list.length) html += '</div>';
+    document.getElementById("fn-rsv-body").innerHTML = html;
+    el.classList.add("active");
   }
 
   // ---------- 수기 입력 (성관 · 지인 · 혜원) ----------
@@ -311,14 +401,15 @@
   }
   function renderManual() {
     var body = document.getElementById("fn-manual-body"); if (!body) return;
-    var exist = state.cur && state.cur._date === manual.date ? (state.cur.items || []) : null;
+    var exist = state.cur && state.cur._date === manual.date ? (state.cur.items || []) : (manual.exist ? { length: manual.exist } : null);
     body.innerHTML =
-      '<label class="fm-l">입고 날짜</label><input type="date" id="fm-date" class="fm-in" value="' + esc(manual.date) + '">' +
+      '<label class="fm-l">입고 날짜 <small>팔렛처럼 나중에 들어오는 제품은 미리 예약하세요</small></label><div class="fm-row"><input type="date" id="fm-date" class="fm-in" value="' + esc(manual.date) + '">' +
+      [[0, "오늘"], [1, "내일"], [2, "모레"]].map(function (o) { var d = addDays(todayStr(), o[0]); return '<button type="button" class="fm-dq' + (manual.date === d ? ' on' : '') + '" data-d="' + d + '">' + o[1] + '</button>'; }).join("") + '</div>' +
       '<label class="fm-l">아티클 <small>번호 또는 품명</small></label><div class="fm-row"><input type="text" id="fm-art" class="fm-in" placeholder="예: 70331474 · 쿠기스" autocomplete="off">' +
       '<input type="number" id="fm-qty" class="fm-in fm-qty" inputmode="numeric" min="1" placeholder="수량">' +
       '<button type="button" class="fm-pal' + (manual.pal ? ' on' : '') + '" id="fm-pal" title="누를 때마다 1팔렛씩 (0으로 돌아감)"><i class="fa-solid fa-pallet"></i><span>' + (manual.pal ? manual.pal + '팔렛' : '팔렛') + '</span></button>' +
       '<button type="button" class="fm-add" id="fm-add">등록</button></div>' +
-      '<div class="fm-hint" id="fm-hint">' + (exist ? '이 날짜 목록(' + exist.length + '개)에 더해져요 · 이미 있는 제품은 수량이 바뀌어요' : fmtDay(manual.date) + ' 목록이 아직 없어요 · 새 목록으로 만들어져요') + '</div>' +
+      '<div class="fm-hint" id="fm-hint">' + (exist ? '이 날짜 목록(' + exist.length + '개)에 더해져요 · 이미 있는 제품은 수량이 바뀌어요' : '<b class="fm-rsv"><i class="fa-regular fa-calendar-check"></i> ' + fmtDay(manual.date) + ' 입고로 미리 예약돼요</b> · 나중에 그 날짜 파일을 올려도 그대로 남아요') + '</div>' +
       '<div class="fm-list">' + (manual.list.length ? manual.list.map(function (x, i) {
         return '<div class="fm-item"><div class="fm-nm"><b>' + esc(x.name || "(품명 없음)") + '</b><span>' + esc(fmtArt(x.art)) + '</span></div><b class="fm-q">' + fmtNum(x.pieces) + '</b>' +
           '<button type="button" class="fm-pal sm' + (x.pallets ? ' on' : '') + '" data-pi="' + i + '" title="팔렛 수 바꾸기"><i class="fa-solid fa-pallet"></i><span>' + (x.pallets ? x.pallets + '팔렛' : '팔렛') + '</span></button>' +
@@ -346,13 +437,51 @@
       var f = findArt(this.value), h = document.getElementById("fm-hint");
       if (h && f && f.name) h.textContent = "→ " + f.name + " (" + fmtArt(f.art) + ")";
     };
-    body.querySelector("#fm-date").onchange = function () { manual.date = this.value || manual.date; renderManual(); };
+    body.querySelector("#fm-date").onchange = function () { manual.date = this.value || manual.date; checkExist(); };
+    Array.prototype.forEach.call(body.querySelectorAll(".fm-dq"), function (b) { b.onclick = function () { var v = keep(); manual.date = b.dataset.d; checkExist(); setTimeout(function () { back(v); }, 0); }; });
     var keep = function () { var a = document.getElementById("fm-art"), q = document.getElementById("fm-qty"); return [a ? a.value : "", q ? q.value : ""]; };
     var back = function (v) { var a = document.getElementById("fm-art"), q = document.getElementById("fm-qty"); if (a) a.value = v[0]; if (q) q.value = v[1]; };
     body.querySelector("#fm-pal").onclick = function () { var v = keep(); manual.pal = manual.pal >= 9 ? 0 : manual.pal + 1; renderManual(); back(v); };
     Array.prototype.forEach.call(body.querySelectorAll(".fm-pal[data-pi]"), function (b) { b.onclick = function () { var v = keep(), x = manual.list[Number(b.dataset.pi)]; x.pallets = (x.pallets || 0) >= 9 ? 0 : (x.pallets || 0) + 1; renderManual(); back(v); }; });
     Array.prototype.forEach.call(body.querySelectorAll(".fm-del"), function (b) { b.onclick = function () { manual.list.splice(Number(b.dataset.i), 1); renderManual(); }; });
     body.querySelector("#fm-save").onclick = saveManual;
+  }
+  // 수기로 넣은 제품 삭제: 한 번 더 눌러야 지워짐 → 그 날짜 목록에서 빼고(원래 있던 제품이면 원래 수량으로) 새 목록으로 저장
+  async function deleteManual(btn) {
+    if (!isEditor()) { toast("수기 입력 삭제는 성관, 지인, 혜원만 할 수 있어요.", "warning"); return; }
+    if (!btn.classList.contains("armed")) {
+      btn.classList.add("armed"); btn.dataset.txt = btn.innerHTML; btn.innerHTML = "한 번 더";
+      setTimeout(function () { if (btn.isConnected && btn.classList.contains("armed")) { btn.classList.remove("armed"); btn.innerHTML = btn.dataset.txt; } }, 3000);
+      return;
+    }
+    var c = client(), cur = state.cur, art = btn.dataset.art; if (!c || !cur) return;
+    btn.disabled = true; btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i>';
+    try {
+      var items = [], hit = null;
+      (cur.items || []).forEach(function (x) {
+        if (pad8(x.art) !== art || !x.manual) { items.push(x); return; }
+        hit = x;
+        if (x.orig) { var y = Object.assign({}, x, { pieces: x.orig.pieces }); delete y.manual; delete y.orig; if (x.orig.pallets) y.pallets = x.orig.pallets; else delete y.pallets; items.push(y); }
+      });
+      if (!hit) { toast("수기로 넣은 제품이 아니에요.", "info"); renderList(true); return; }
+      var r = await c.from(T).insert([{ file_name: "수기 삭제", row_count: items.length, items: items, uploaded_by: me(), target_date: cur._date }]).select();
+      if (r.error) throw r.error;
+      toast("🗑 " + fmtArt(art) + " " + (hit.orig ? "수기 입력을 취소하고 원래 수량(" + fmtNum(hit.orig.pieces || 0) + "개)으로 되돌렸어요" : "수기로 넣은 제품을 지웠어요"), "success");
+      var d = cur._date; state.cur = null; await load(); await selectDate(d);
+    } catch (e) {
+      var msg = String((e && e.message) || e);
+      toast(/row-level security/i.test(msg) ? "삭제 권한이 없어요. DB 설정(38_프리노트_수기입력.sql)을 먼저 실행해 주세요." : "삭제 실패: " + msg, "danger");
+      renderList(true);
+    }
+  }
+  async function checkExist() {
+    manual.exist = null; renderManual();
+    var c = client(); if (!c) return;
+    try {
+      var r = await c.from(T).select("items").eq("target_date", manual.date).order("created_at", { ascending: false }).limit(1);
+      manual.exist = (!r.error && r.data && r.data[0]) ? (r.data[0].items || []).length : 0;
+    } catch (e) { manual.exist = null; }
+    renderManual();
   }
   async function saveManual() {
     var c = client(); if (!c || !manual.list.length) return;
@@ -366,6 +495,8 @@
         var i = base.findIndex(function (b) { return pad8(b.art) === x.art; });
         var row = { art: x.art, item: x.name || (i >= 0 ? base[i].item : ""), image: i >= 0 ? (base[i].image || "") : "", pieces: x.pieces, manual: who };
         if (x.pallets) row.pallets = x.pallets; else if (i >= 0 && base[i].pallets) row.pallets = 0;
+        if (i >= 0 && !base[i].manual) row.orig = { pieces: base[i].pieces, pallets: base[i].pallets || 0 };   // 수기 삭제 때 원래 수량으로 되돌리기
+        else if (i >= 0 && base[i].orig) row.orig = base[i].orig;
         if (i >= 0) { base[i] = Object.assign({}, base[i], row); changed++; } else { base.push(row); added++; }
       });
       var r = await c.from(T).insert([{ file_name: "수기 입력", row_count: base.length, items: base, uploaded_by: me(), target_date: date }]).select();
@@ -420,11 +551,14 @@
     el.querySelector("#fn-body").addEventListener("click", function (e) {
       if (e.target.closest("#fn-upload-btn")) { document.getElementById("fn-file").click(); return; }
       if (e.target.closest("#fn-manual-btn")) { openManual(); return; }
+      if (e.target.closest("#fn-rsv-btn")) { openRsv("manual"); return; }
+      if (e.target.closest("#fn-dock-btn")) { openRsv("dock"); return; }
       var go = e.target.closest(".fn-go"); if (go) { e.stopPropagation(); goStock(go.dataset.art); return; }
       var nv = e.target.closest(".fn-dnav"); if (nv) { var i = state.metas.findIndex(function (m) { return m._date === state.selDate; }) + Number(nv.dataset.nav); if (state.metas[i]) selectDate(state.metas[i]._date); return; }
       if (e.target.closest("#fn-dchange")) { changeDate(); return; }
       if (e.target.closest("#fn-vw-xls")) { exportViews(); return; }
       var sb = e.target.closest(".fn-sort button"); if (sb) { state.sort = sb.dataset.sort; try { localStorage.setItem("fn_sort", state.sort); } catch (e2) {} renderList(); return; }
+      var md = e.target.closest(".fn-mdel"); if (md) { e.stopPropagation(); deleteManual(md); return; }
       var nb = e.target.closest(".fn-newbtn"); if (nb) { e.stopPropagation(); toggleNew(nb.dataset.art); return; }
       var db = e.target.closest(".fn-donebtn"); if (db) { e.stopPropagation(); toggleDone(db.dataset.art); return; }
     });
@@ -548,11 +682,14 @@
   function renderList(keepScroll) {
     var body = document.getElementById("fn-body"); if (!body) return;
     var scroller = body; var top = keepScroll ? scroller.scrollTop : 0;
-    var cur = state.cur, items = cur ? (cur.items || []) : [];
+    var cur = state.cur, items = cur ? viewItems() : [];
     var doneN = items.filter(function (x) { return state.done[x.art]; }).length;
     document.getElementById("fn-step").innerHTML = '<i class="fa-solid fa-note-sticky"></i> Songdo Prenote';
     var idx = state.metas.findIndex(function (m) { return m._date === state.selDate; });
-    var dateBar = cur ? '<div class="fn-datebar"><span class="fn-dlabel"><i class="fa-regular fa-calendar"></i> ' + esc(dayIn(cur._date)) + '</span></div>' : '';
+    var rsvN = (state.rsv || []).filter(function (x) { return x.kind === "manual"; }).length, dockN = (state.rsv || []).filter(function (x) { return x.kind === "dock"; }).length;
+    var rsvBtn = '<button type="button" class="fn-rsv-btn' + (rsvN ? ' on' : '') + '" id="fn-rsv-btn"><i class="fa-regular fa-calendar-check"></i> 입고 예약된 제품 <b>' + rsvN + '</b></button>' +
+      (dockN ? '<button type="button" class="fn-rsv-btn dock" id="fn-dock-btn"><i class="fa-solid fa-truck-ramp-box"></i> 도크 대기 <b>' + dockN + '</b></button>' : '');
+    var dateBar = cur ? '<div class="fn-datebar"><span class="fn-dlabel"><i class="fa-regular fa-calendar"></i> ' + esc(dayIn(cur._date)) + '</span>' + rsvBtn + '</div>' : (rsvN || dockN ? '<div class="fn-datebar">' + rsvBtn + '</div>' : '');
     var tools = (isManager() ? '<button type="button" class="fn-upload" id="fn-upload-btn"><i class="fa-solid fa-file-arrow-up"></i> ' + (cur ? '새 파일' : '파일 올리기') + '</button>' : '') +
       (isEditor() ? '<button type="button" class="fn-upload fn-manual" id="fn-manual-btn"><i class="fa-solid fa-pen"></i> 수기 입력</button>' : '');
     var head = cur
@@ -577,7 +714,7 @@
   }
   function renderRows() {
     var box = document.getElementById("fn-rows"); if (!box) return;
-    var items = state.cur ? (state.cur.items || []) : [];
+    var items = state.cur ? viewItems() : [];
     var q = state.q, list = !q ? items : items.filter(function (x) {
       var c = catalog(x.art), nm = ((c && (c.artName || c.artname)) || "") + " " + (x.item || "");
       return x.art.indexOf(q.replace(/\D/g, "") || "~") !== -1 || nm.toLowerCase().indexOf(q) !== -1;
@@ -599,7 +736,7 @@
         '<div class="fn-thumb"><i class="fa-solid fa-couch"></i>' + img + (done ? '<span class="fn-check"><i class="fa-solid fa-check"></i></span>' : '') + '</div>' +
         '<div class="fn-info"><div class="fn-title">' + (isNew ? '<span class="fn-new">새입고</span>' : '') + esc(nm.title) + '</div>' +
           (nm.desc ? '<div class="fn-desc">' + esc(nm.desc) + '</div>' : '') +
-          '<div class="fn-chips"><span class="fn-art">' + esc(fmtArt(x.art)) + '</span>' + (hfb ? '<span class="fn-loc">' + esc(hfb) + '</span>' : '') + (x.manual ? '<span class="fn-manual-chip" title="' + esc(nmOf(x.manual)) + ' 수기 입력"><i class="fa-solid fa-pen"></i> 수기 · ' + esc(x.manual) + '</span>' : '') + (x.pallets ? '<span class="fn-pal-chip"><i class="fa-solid fa-pallet"></i> ' + x.pallets + '팔렛</span>' : '') + '</div>' +
+          '<div class="fn-chips"><span class="fn-art">' + esc(fmtArt(x.art)) + '</span>' + (hfb ? '<span class="fn-loc">' + esc(hfb) + '</span>' : '') + (x.manual ? '<span class="fn-manual-chip" title="' + esc(nmOf(x.manual)) + ' 수기 입력"><i class="fa-solid fa-pen"></i> 수기 · ' + esc(x.manual) + '</span>' : '') + (x.manual && isEditor() ? '<button type="button" class="fn-mdel" data-art="' + esc(x.art) + '" title="' + (x.orig ? '수기 입력 취소 (원래 수량 ' + fmtNum(x.orig.pieces || 0) + '개로)' : '수기로 넣은 제품 삭제') + '"><i class="fa-solid fa-trash-can"></i> ' + (x.orig ? '되돌리기' : '삭제') + '</button>' : '') + (x.dock ? '<span class="fn-dock-chip" title="' + esc(fmtDay(x.dock.from)) + ' 매장 입고에서 ' + esc(x.dock.by) + ' 님이 도크 대기로 남김"><i class="fa-solid fa-truck-ramp-box"></i> 도크 대기 +' + x.dock.qty + '</span>' : '') + (x.pallets ? '<span class="fn-pal-chip"><i class="fa-solid fa-pallet"></i> ' + x.pallets + '팔렛</span>' : '') + '</div>' +
           doneLine(x.art, done) + '</div>' +
         '<div class="fn-right"><div class="fn-qty"><small>수량</small><b>' + fmtNum(x.pieces || 0) + '</b></div>' +
           '<div class="fn-icons">' + (st > 0 ? '<span class="fn-ico" title="창고 재고 ' + st + '개' + (loc && loc !== "미지정" ? ' · ' + esc(zl(loc)) : '') + '"><i class="fa-solid fa-warehouse"></i>' + st + '</span>' : '') +

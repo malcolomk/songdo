@@ -10,10 +10,12 @@
   var cache = {}, loading = {}, open = true, reasons = {}, rLoading = {}, damage = {}, dLoading = {};
   var REASONS = [
     { k: "오피킹", icon: "fa-shuffle", desc: "다른 제품이 잘못 피킹되어 옴" },
-    { k: "미입고", icon: "fa-ban", desc: "프리노트엔 있는데 안 들어옴" },
+    { k: "미입고", icon: "fa-ban", desc: "안 들어옴 · 도크 대기 / 미입고 중 선택", sub: true },
     { k: "수량 이슈", icon: "fa-arrow-down-up-across-line", desc: "예정보다 적거나 많이 들어옴" },
     { k: "기타", icon: "fa-pen", desc: "직접 적기" }
   ];
+  var EDITORS = ["sunggwan", "jipar5", "hycho30"];   // 완료된 입고 수정 가능 (성관, 지인, 혜원)
+  function isEditor() { return EDITORS.indexOf(me().toLowerCase()) !== -1; }
   function me() { try { return (window.currentUser || (typeof currentUser !== "undefined" ? currentUser : "") || "").trim(); } catch (e) { return ""; } }
   function toast(m, t) { if (typeof showToast === "function") showToast(m, t || "info"); }
   try { open = localStorage.getItem("pi_open") !== "0"; } catch (e) {}
@@ -21,6 +23,7 @@
   function esc(v) { return String(v == null ? "" : v).replace(/[&<>"']/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]; }); }
   function client() { try { return typeof supabaseClient !== "undefined" ? supabaseClient : null; } catch (e) { return null; } }
   function pad8(v) { var d = String(v == null ? "" : v).replace(/\D/g, ""); return d && d.length <= 8 ? d.padStart(8, "0") : d; }
+  function addDays(ds, n) { var p = String(ds).split("-"), d = new Date(+p[0], +p[1] - 1, +p[2]); d.setDate(d.getDate() + n); return ymd(d); }
   function ymd(d) { return d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0"); }
   function selDate() { var el = document.getElementById("store-inbound-date"); return (el && el.value) || (typeof window.getTodayDateString === "function" ? window.getTodayDateString() : ymd(new Date())); }
   function fmtDay(ds) { var p = String(ds).split("-"), d = new Date(+p[0], +p[1] - 1, +p[2]); return (+p[1]) + "/" + (+p[2]) + "(" + "일월화수목금토"[d.getDay()] + ")"; }
@@ -53,6 +56,16 @@
         items[k].qty += Number(it.pieces) || 0;
         items[k].pallets += Number(it.pallets) || 0;
       });
+      // 전날 '도크 대기'로 남긴 제품 → 오늘 프리노트에 다시 담김 (남은 수량만큼)
+      try {
+        var prev = addDays(date, -1);
+        var rd = await c.from("prenote_inbound_reasons").select("artno,carry_qty,created_by").eq("inbound_date", prev).eq("reason", "도크 대기");
+        if (!rd.error) (rd.data || []).forEach(function (x) {
+          var k = pad8(x.artno), q = Number(x.carry_qty) || 1; if (!k) return;
+          if (!items[k]) items[k] = { art: k, name: catName(k) || "", image: "", qty: 0, pallets: 0, manual: "" };
+          items[k].qty += q; items[k].dock = { from: prev, by: x.created_by || "", qty: q };
+        });
+      } catch (e) {}
       cache[date] = { at: Date.now(), by: row ? row.uploaded_by : "", items: Object.keys(items).map(function (k) { return items[k]; }) };
     } catch (e) { cache[date] = { at: Date.now(), items: [], err: true }; }
     loading[date] = false;
@@ -63,7 +76,7 @@
     var c = client(); if (!c || rLoading[date]) return;
     rLoading[date] = true;
     try {
-      var r = await c.from("prenote_inbound_reasons").select("artno,reason,memo,created_by,created_at").eq("inbound_date", date);
+      var r = await c.from("prenote_inbound_reasons").select("*").eq("inbound_date", date);
       if (r.error) throw r.error;
       var m = {}; (r.data || []).forEach(function (x) { m[pad8(x.artno)] = x; }); reasons[date] = { at: Date.now(), map: m };
     } catch (e) { reasons[date] = { at: Date.now(), map: {}, err: String((e && e.message) || e) }; }
@@ -72,9 +85,15 @@
   async function saveReason(date, art, reason, memo) {
     var c = client(); if (!c) return;
     try {
-      var r = await c.from("prenote_inbound_reasons").upsert({ inbound_date: date, artno: art, reason: reason, memo: memo || null, created_by: me().toLowerCase(), created_at: new Date().toISOString() }, { onConflict: "inbound_date,artno" });
+      var row = { inbound_date: date, artno: art, reason: reason, memo: memo || null, created_by: me().toLowerCase(), created_at: new Date().toISOString() };
+      if (reason === "도크 대기") {
+        var it = ((cache[date] && cache[date].items) || []).find(function (x) { return x.art === art; });
+        row.carry_qty = Math.max(1, ((it && it.qty) || 1) - (savedQty(date)[art] || 0));
+      } else row.carry_qty = null;
+      var r = await c.from("prenote_inbound_reasons").upsert(row, { onConflict: "inbound_date,artno" });
+      if (r.error && /carry_qty/i.test(String(r.error.message))) { toast("도크 대기는 DB 설정(39_도크대기.sql)을 먼저 실행해 주세요.", "warning"); closeSheet(); return; }
       if (r.error) throw r.error;
-      (reasons[date] = reasons[date] || { map: {} }).map[art] = { artno: art, reason: reason, memo: memo, created_by: me() };
+      (reasons[date] = reasons[date] || { map: {} }).map[art] = { artno: art, reason: reason, memo: memo, created_by: me(), carry_qty: row.carry_qty };
       toast(art + " · 특이사항 '" + reason + "'(으)로 남겼어요.", "success");
     } catch (e) {
       var msg = String((e && e.message) || e);
@@ -161,8 +180,10 @@
       var b = e.target.closest(".pi-rs-opt");
       if (b) {
         if (b.dataset.r === "기타") { el.querySelector(".pi-rs-memo").style.display = ""; el.querySelector("#pi-rs-memo").focus(); return; }
+        if (b.dataset.r === "미입고") { el.querySelector(".pi-rs-sub").style.display = ""; return; }
         saveReason(d, a, b.dataset.r, ""); return;
       }
+      var b2 = e.target.closest(".pi-rs-sopt"); if (b2) { saveReason(d, a, b2.dataset.r2, ""); return; }
       if (e.target.closest("#pi-rs-memo-ok")) { var v = el.querySelector("#pi-rs-memo").value.trim(); if (!v) { toast("내용을 적어 주세요.", "warning"); return; } saveReason(d, a, "기타", v); return; }
       if (e.target.closest("#pi-rs-clear")) { clearReason(d, a); return; }
     });
@@ -175,13 +196,93 @@
       '<div class="pi-rs-prod"><b>' + esc(name) + '</b><span>' + esc(art) + ' · ' + esc(fmtDay(date)) + ' 입고</span></div>' +
       (cur ? '<div class="pi-rs-cur">지금 특이사항: <b>' + esc(cur.reason) + '</b>' + (cur.memo ? ' · ' + esc(cur.memo) : '') + ' <small>(' + esc(cur.created_by || "") + ')</small></div>' : '') +
       '<div class="pi-rs-opts">' + REASONS.map(function (r) {
-        return '<button type="button" class="pi-rs-opt' + (cur && cur.reason === r.k ? ' on' : '') + '" data-r="' + r.k + '"><i class="fa-solid ' + r.icon + '"></i><span><b>' + r.k + '</b><small>' + r.desc + '</small></span></button>';
+        return '<button type="button" class="pi-rs-opt' + ((cur && cur.reason === r.k) || (r.sub && cur && cur.reason === "도크 대기") ? ' on' : '') + '" data-r="' + r.k + '"><i class="fa-solid ' + r.icon + '"></i><span><b>' + r.k + '</b><small>' + r.desc + '</small></span></button>';
       }).join("") + '</div>' +
+      '<div class="pi-rs-sub" style="display:' + (cur && (cur.reason === "미입고" || cur.reason === "도크 대기") ? "" : "none") + '">' +
+        '<button type="button" class="pi-rs-sopt dock' + (cur && cur.reason === "도크 대기" ? ' on' : '') + '" data-r2="도크 대기"><i class="fa-solid fa-truck-ramp-box"></i><span><b>도크 대기</b><small>도크에 있음 · 내일 프리노트에 다시 담겨요</small></span></button>' +
+        '<button type="button" class="pi-rs-sopt' + (cur && cur.reason === "미입고" ? ' on' : '') + '" data-r2="미입고"><i class="fa-solid fa-ban"></i><span><b>미입고</b><small>아예 안 들어옴</small></span></button></div>' +
       '<div class="pi-rs-memo" style="display:' + (cur && cur.reason === "기타" ? "" : "none") + '"><input type="text" id="pi-rs-memo" maxlength="80" placeholder="특이사항을 적어 주세요" value="' + esc(cur && cur.reason === "기타" ? cur.memo || "" : "") + '"><button type="button" id="pi-rs-memo-ok">저장</button></div>' +
       (cur ? '<button type="button" class="pi-rs-clear" id="pi-rs-clear"><i class="fa-solid fa-eraser"></i> 특이사항 지우기</button>' : '');
     el.classList.add("active"); document.body.classList.add("tb-sheet-open");
   }
   function closeSheet() { var el = document.getElementById("pi-reason-sheet"); if (el) el.classList.remove("active"); document.body.classList.remove("tb-sheet-open"); }
+
+  // ---------- 완료된 입고 수정 (성관 · 지인 · 혜원): 그날 그 제품의 입고 기록 수량 바꾸기 / 지우기 ----------
+  function logsOf(date, art) {
+    var logs = []; try { logs = (typeof storeInboundLogs !== "undefined" && Array.isArray(storeInboundLogs)) ? storeInboundLogs : []; } catch (e) {}
+    return logs.filter(function (l) { return String(l.date || "").slice(0, 10) === date && (!l.type || l.type === "매장입고") && pad8(l.artNo || l.artno) === art; });
+  }
+  var edit = null;
+  function openEdit(date, art, name) {
+    if (!isEditor()) { toast("완료된 입고 수정은 성관, 지인, 혜원만 할 수 있어요.", "warning"); return; }
+    var it = ((cache[date] && cache[date].items) || []).find(function (x) { return x.art === art; });
+    edit = { date: date, art: art, name: name, need: it ? it.qty : 0, rows: logsOf(date, art).map(function (l) { return { id: l.id, user: l.user || "", at: l.created_at || "", qty: Number(l.qty) || 0, q0: Number(l.qty) || 0, del: false }; }) };
+    var el = document.getElementById("pi-edit-sheet");
+    if (!el) {
+      el = document.createElement("div"); el.id = "pi-edit-sheet"; el.className = "tb-sheet-backdrop";
+      el.innerHTML = '<div class="tb-sheet pi-rs" role="dialog" aria-modal="true"><div class="tb-sheet-top"><span class="tb-sheet-step"><i class="fa-solid fa-pen"></i> 완료된 입고 수정</span>' +
+        '<button type="button" class="tb-sheet-close" aria-label="닫기"><i class="fa-solid fa-xmark"></i></button></div><div class="tb-sheet-scroll" id="pi-edit-body"></div></div>';
+      el.addEventListener("click", function (e) {
+        if (e.target === el || e.target.closest(".tb-sheet-close") || e.target.closest(".pe-cancel")) { closeEdit(); return; }
+        var st = e.target.closest(".pe-step"); if (st) { var r = edit.rows[+st.dataset.i]; r.qty = Math.max(0, r.qty + Number(st.dataset.d)); r.del = r.qty === 0; renderEdit(); return; }
+        var dl = e.target.closest(".pe-del"); if (dl) { var r2 = edit.rows[+dl.dataset.i]; r2.del = !r2.del; if (!r2.del && r2.qty === 0) r2.qty = r2.q0; renderEdit(); return; }
+        if (e.target.closest(".pe-save")) { saveEdit(); }
+      });
+      el.addEventListener("input", function (e) { var q = e.target.closest(".pe-qty"); if (q) { var r = edit.rows[+q.dataset.i]; r.qty = Math.max(0, Math.round(Number(q.value) || 0)); r.del = r.qty === 0; var t = document.getElementById("pe-total"); if (t) t.textContent = total(); } });
+      document.body.appendChild(el);
+    }
+    renderEdit(); el.classList.add("active"); document.body.classList.add("tb-sheet-open");
+  }
+  function closeEdit() { var el = document.getElementById("pi-edit-sheet"); if (el) el.classList.remove("active"); document.body.classList.remove("tb-sheet-open"); }
+  function total() { return edit.rows.reduce(function (a, r) { return a + (r.del ? 0 : r.qty); }, 0); }
+  function renderEdit() {
+    var body = document.getElementById("pi-edit-body"); if (!body || !edit) return;
+    var hm = function (iso) { if (!iso) return ""; var d = new Date(iso); return isNaN(d) ? "" : String(d.getHours()).padStart(2, "0") + ":" + String(d.getMinutes()).padStart(2, "0"); };
+    var changed = edit.rows.some(function (r) { return r.del || r.qty !== r.q0; });
+    body.innerHTML = '<div class="pi-rs-prod"><b>' + esc(edit.name) + '</b><span>' + esc(fmtArt(edit.art)) + ' · ' + esc(fmtDay(edit.date)) + ' 입고 · 예정 ' + edit.need + '개</span></div>' +
+      '<div class="pe-list">' + (edit.rows.length ? edit.rows.map(function (r, i) {
+        return '<div class="pe-row' + (r.del ? ' del' : '') + '"><div class="pe-who"><b>' + esc(r.user || "-") + '</b><span>' + esc(hm(r.at)) + (r.qty !== r.q0 && !r.del ? ' · 원래 ' + r.q0 + '개' : '') + '</span></div>' +
+          '<div class="pe-stepper"><button type="button" class="pe-step" data-i="' + i + '" data-d="-1">−</button><input type="number" class="pe-qty" data-i="' + i + '" value="' + (r.del ? 0 : r.qty) + '" inputmode="numeric" min="0"' + (r.del ? ' disabled' : '') + '><button type="button" class="pe-step" data-i="' + i + '" data-d="1">+</button></div>' +
+          '<button type="button" class="pe-del' + (r.del ? ' on' : '') + '" data-i="' + i + '">' + (r.del ? '되살리기' : '삭제') + '</button></div>';
+      }).join("") : '<div class="fm-empty">입고 기록이 없어요</div>') + '</div>' +
+      '<div class="pe-sum">입고 합계 <b id="pe-total">' + total() + '</b> / 예정 ' + edit.need + '개</div>' +
+      '<div class="fm-btns"><button type="button" class="fm-cancel pe-cancel">취소</button><button type="button" class="fm-save pe-save"' + (changed ? '' : ' disabled') + '>수정 저장</button></div>';
+    var sv = body.querySelector(".pe-save"); body.oninput = function () { if (sv) sv.disabled = !edit.rows.some(function (r) { return r.del || r.qty !== r.q0; }); };
+  }
+  async function saveEdit() {
+    var c = client(); if (!c || !edit) return;
+    var btn = document.querySelector("#pi-edit-body .pe-save"); if (btn) { btn.disabled = true; btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> 저장 중…'; }
+    var nUp = 0, nDel = 0;
+    try {
+      for (var i = 0; i < edit.rows.length; i++) {
+        var r = edit.rows[i]; if (String(r.id).indexOf("local") === 0) continue;
+        if (r.del || r.qty === 0) {
+          var d = await c.from("store_inbound_logs").delete().eq("id", r.id).select("id");
+          if (d.error) throw d.error; if (!d.data || !d.data.length) throw new Error("권한이 없어 지우지 못했어요 (DB설정 40 실행 필요)");
+          nDel++;
+        } else if (r.qty !== r.q0) {
+          var u = await c.from("store_inbound_logs").update({ qty: r.qty }).eq("id", r.id).select("id");
+          if (u.error) throw u.error; if (!u.data || !u.data.length) throw new Error("권한이 없어 바꾸지 못했어요 (DB설정 40 실행 필요)");
+          nUp++;
+        }
+      }
+      // 화면 데이터도 바로 반영
+      try {
+        edit.rows.forEach(function (r) {
+          var idx = storeInboundLogs.findIndex(function (l) { return String(l.id) === String(r.id); }); if (idx < 0) return;
+          if (r.del || r.qty === 0) storeInboundLogs.splice(idx, 1); else storeInboundLogs[idx].qty = r.qty;
+        });
+        localStorage.setItem("warehouse_store_inbound_logs", JSON.stringify(storeInboundLogs));
+      } catch (e) {}
+      if (typeof invalidateStockCache === "function") invalidateStockCache();
+      if (typeof window.renderStoreInboundSavedList === "function") { try { window.renderStoreInboundSavedList(); } catch (e) {} }
+      toast("✅ " + fmtArt(edit.art) + " 입고를 수정했어요" + (nUp ? " · 수량 변경 " + nUp : "") + (nDel ? " · 삭제 " + nDel : ""), "success");
+      closeEdit(); render();
+    } catch (e) {
+      toast("수정 실패: " + ((e && e.message) || e), "danger");
+      if (btn) { btn.disabled = false; btn.textContent = "수정 저장"; }
+    }
+  }
 
   function savedQty(date) {
     var m = {}, logs = [];
@@ -218,6 +319,7 @@
     p.addEventListener("click", function (e) {
       var xb = e.target.closest(".pi-xls"); if (xb) { e.stopPropagation(); exportXls(xb.dataset.all === "1"); return; }
       if (e.target.closest(".pi-head")) { open = !open; try { localStorage.setItem("pi_open", open ? "1" : "0"); } catch (x) {} render(); return; }
+      var eb = e.target.closest(".pi-edit"); if (eb) { e.stopPropagation(); openEdit(selDate(), eb.dataset.art, eb.dataset.name || eb.dataset.art); return; }
       var db = e.target.closest(".pi-dbtn"); if (db) { e.stopPropagation(); openDmg(selDate(), db.dataset.art, db.dataset.name || db.dataset.art); return; }
       var rb = e.target.closest(".pi-rbtn"); if (rb) { e.stopPropagation(); openSheet(selDate(), rb.dataset.art, rb.dataset.name || rb.dataset.art); return; }
       var it = e.target.closest(".pi-row"); if (it && !it.classList.contains("done")) pick(it.dataset.art, Number(it.dataset.left) || 1);
@@ -269,6 +371,8 @@
           var dm = dmap[r.it.art] || null;
           var img = r.it.image ? '<img src="' + esc(r.it.image) + '" alt="" loading="lazy" onerror="this.remove()">' : '';
           var who = r.s > 0 && whoMap[r.it.art] ? '<span class="pi-chip who"><i class="fa-solid fa-user-check"></i> ' + esc(whoMap[r.it.art].join(", ")) + '</span>' : '';
+          if (r.s > 0 && isEditor()) who += '<button type="button" class="pi-edit" data-art="' + esc(r.it.art) + '" data-name="' + esc(full || r.it.art) + '"><i class="fa-solid fa-pen"></i> 수정</button>';
+          var dockChip = r.it.dock ? '<span class="pi-chip dockc"><i class="fa-solid fa-truck-ramp-box"></i> ' + esc(fmtDay(r.it.dock.from)) + ' 도크 대기 +' + r.it.dock.qty + '</span>' : '';
           var manChip = r.it.manual ? '<span class="pi-chip man"><i class="fa-solid fa-pen"></i> 수기 · ' + esc(r.it.manual) + '</span>' : '';
           var palChip = r.it.pallets ? '<span class="pi-chip pal"><i class="fa-solid fa-pallet"></i> ' + r.it.pallets + '팔렛</span>' : '';
           var stTxt = r.st === "cart" ? '<span class="pi-chip cart">담김 ' + r.c + '</span>' : '';
@@ -277,10 +381,10 @@
           return '<div class="fn-item pi-row ' + r.st + '" role="button" data-art="' + esc(r.it.art) + '" data-left="' + r.left + '">' +
             '<div class="fn-thumb"><i class="fa-solid fa-couch"></i>' + img + (r.st === "done" ? '<span class="fn-check"><i class="fa-solid fa-check"></i></span>' : '') + '</div>' +
             '<div class="fn-info"><div class="fn-title">' + esc(nm.title) + '</div>' + (nm.desc ? '<div class="fn-desc">' + esc(nm.desc) + '</div>' : '') +
-              '<div class="fn-chips"><span class="fn-art">' + esc(fmtArt(r.it.art)) + '</span>' + palChip + manChip + stTxt + rsChip + '</div>' + (who ? '<div class="pi-who-row">' + who + '</div>' : '') + '</div>' +
+              '<div class="fn-chips"><span class="fn-art">' + esc(fmtArt(r.it.art)) + '</span>' + dockChip + palChip + manChip + stTxt + rsChip + '</div>' + (who ? '<div class="pi-who-row">' + who + '</div>' : '') + '</div>' +
             '<div class="fn-right"><div class="fn-qty' + (r.s > 0 ? (r.s < r.need ? ' short' : r.s > r.need ? ' over' : ' ok') : '') + '"><small>수량</small>' +
                 (r.s > 0 ? '<b>' + r.s + '<span class="pi-of">/' + (r.need || 0) + '</span></b>' : '<b>' + (r.need || 0) + '</b>') + '</div>' +
-              '<div class="fn-icons"><span class="fn-ico pi-dbtn' + (dm ? ' on' : '') + '" role="button" data-art="' + esc(r.it.art) + '" data-name="' + esc(full || r.it.art) + '" title="파손 수량">파손' + (dm ? ' ' + dm.qty : '') + '</span>' +
+              '<div class="fn-icons">' + ((r.rs && r.rs.reason === "도크 대기") || r.it.dock ? '<span class="fn-ico pi-dock" title="' + esc(r.it.dock ? fmtDay(r.it.dock.from) + ' 도크 대기에서 넘어옴 · ' + (r.it.dock.by || '') : '도크 대기 · 내일 프리노트에 다시 담겨요') + '"><i class="fa-solid fa-truck-ramp-box"></i> 도크 대기</span>' : '') + '<span class="fn-ico pi-dbtn' + (dm ? ' on' : '') + '" role="button" data-art="' + esc(r.it.art) + '" data-name="' + esc(full || r.it.art) + '" title="파손 수량">파손' + (dm ? ' ' + dm.qty : '') + '</span>' +
               '<span class="fn-ico pi-rbtn' + (r.rs ? ' on' : '') + '" role="button" data-art="' + esc(r.it.art) + '" data-name="' + esc(full || r.it.art) + '" title="특이사항 남기기">특이사항</span></div></div></div>';
         }).join("") + '</div>' : '');
     var nl = p.querySelector(".pi-list"); if (nl && keepTop) nl.scrollTop = keepTop;
@@ -354,7 +458,7 @@
       var full = catName(it.art) || it.name || "";
       var st = need > 0 && s >= need ? (s > need ? "완료(초과)" : "완료") : s > 0 ? "일부 입고" : rs ? "특이사항" : "미입고";
       return { "입고일": date, "품번": fmtArt(it.art), "품명": full, "예정 수량": need, "팔렛": it.pallets || "", "수기 입력": it.manual || "", "입고 수량": s, "차이": s - need, "상태": st, "입고한 사람": (who[it.art] || []).join(", "),
-               "특이사항": rs ? rs.reason : "", "특이사항 메모": rs && rs.memo ? rs.memo : "", "특이사항 남긴 사람": rs ? (rs.created_by || "") : "",
+               "특이사항": rs ? rs.reason : (it.dock ? "전날 도크 대기" : ""), "특이사항 메모": rs && rs.memo ? rs.memo : (it.dock ? fmtDay(it.dock.from) + " 도크 대기 " + it.dock.qty + "개 넘어옴" : ""), "특이사항 남긴 사람": rs ? (rs.created_by || "") : "",
                "파손 수량": dm ? dm.qty : 0, "파손 남긴 사람": dm ? (dm.created_by || "") : "" };
     }).concat(extrasFor(date, items).map(function (x) {
       return { "입고일": date, "품번": fmtArt(x.art), "품명": x.name, "예정 수량": 0, "팔렛": "", "수기 입력": "", "입고 수량": x.s, "차이": x.s, "상태": "예정 외",
@@ -416,9 +520,10 @@
     var out = [];
     data.items.forEach(function (it) {
       var s = saved[it.art] || 0, need = it.qty || 0, rs = rmap[it.art], dm = dmap[it.art], tags = [];
-      if (need > 0 && s === 0) { if (!(rs && rs.reason === "미입고")) tags.push({ k: "none", t: "미입고" }); }
+      if (need > 0 && s === 0) { if (!(rs && (rs.reason === "미입고" || rs.reason === "도크 대기"))) tags.push({ k: "none", t: "미입고" }); }
       else if (s !== need) tags.push({ k: s < need ? "short" : "over", t: "수량 차이 " + s + "/" + need });
-      if (rs) tags.push({ k: rs.reason === "미입고" ? "none" : "reason", t: "특이사항 · " + rs.reason + (rs.memo ? " · " + rs.memo : "") });
+      if (rs) tags.push(rs.reason === "도크 대기" ? { k: "dock", t: "도크 대기 → 내일 프리노트 +" + (rs.carry_qty || Math.max(1, need - s)) } : { k: rs.reason === "미입고" ? "none" : "reason", t: "특이사항 · " + rs.reason + (rs.memo ? " · " + rs.memo : "") });
+      if (it.dock) tags.push({ k: "dock", t: fmtDay(it.dock.from) + " 도크 대기에서 넘어옴" });
       if (dm && dm.qty > 0) tags.push({ k: "dmg", t: "파손 " + dm.qty });
       if (!tags.length) return;
       var full = catName(it.art) || it.name || "";

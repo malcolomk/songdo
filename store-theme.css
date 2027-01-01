@@ -1072,3 +1072,58 @@ body.si-started #tab-store-inbound { padding-bottom: 80px; }
 @keyframes fmShake { 0%,100% { transform: translateX(0); } 20% { transform: translateX(-6px); } 40% { transform: translateX(6px); } 60% { transform: translateX(-4px); } 80% { transform: translateX(4px); } }
 .fm-hint.fm-hint-bad { color: #dc2626 !important; font-weight: 900; }
 .se-tag.extra { background: #e0e7ff; color: #3730a3; }
+.fn-ico.fn-mdel { color: #dc2626 !important; border: 1px solid #fecaca !important; background: #fff !important; font-size: 11px !important; font-weight: 800 !important; gap: 3px; width: auto !important; padding: 0 8px !important; border-radius: 999px !important; }
+.fn-ico.fn-mdel.armed { background: #dc2626 !important; color: #fff !important; border-color: #dc2626 !important; }
+.fn-mdel { display: inline-flex; align-items: center; gap: 3px; height: 20px; padding: 0 8px; border-radius: 999px; border: 1px solid #fecaca; background: #fff; color: #dc2626; font-size: 10.5px; font-weight: 800; cursor: pointer; font-family: inherit; white-space: nowrap; }
+.fn-mdel.armed { background: #dc2626; color: #fff; border-color: #dc2626; }
+.fn-manual-chip, .fn-pal-chip { white-space: nowrap; }
+/* 수기 입력: 예약 날짜 빠른 선택 */
+.fm-dq { height: 44px; flex: none; padding: 0 11px; border: 1.5px solid #e5e7eb; border-radius: 12px; background: #fff; color: #111; font-size: 13px; font-weight: 800; cursor: pointer; font-family: inherit; }
+.fm-dq.on { background: #111; color: #fff; border-color: #111; }
+.fm-row #fm-date { flex: 1; min-width: 0; }
+.fm-rsv { color: #0058a3; font-weight: 900; }
+/* 도크 대기 · 입고 예약된 제품 (2027-01-02) */
+.fn-ico.pi-dock { background: #e0f2fe !important; color: #0369a1 !important; border: 1px solid #7dd3fc !important; font-weight: 900 !important; gap: 3px; cursor: default; }
+.pi-chip.dockc, .fn-dock-chip { display: inline-flex; align-items: center; gap: 3px; font-size: 10.5px !important; font-weight: 800 !important; color: #0369a1 !important; background: #e0f2fe !important; padding: 1px 7px !important; border-radius: 999px !important; border: 0 !important; white-space: nowrap; }
+.se-tag.dock { background: #e0f2fe; color: #0369a1; }
+.pi-rs-sub { display: flex; flex-direction: column; gap: 6px; margin: 8px 0 4px; padding: 8px; background: #f8fafc; border-radius: 12px; }
+.pi-rs-sopt { display: flex; align-items: center; gap: 10px; text-align: left; border: 1.5px solid #e5e7eb; background: #fff; border-radius: 12px; padding: 10px 12px; cursor: pointer; font-family: inherit; }
+.pi-rs-sopt i { font-size: 18px; color: #6b7280; width: 22px; text-align: center; }
+.pi-rs-sopt b { display: block; font-size: 14px; color: #111; }
+.pi-rs-sopt small { font-size: 11.5px; color: #6b7280; font-weight: 600; }
+.pi-rs-sopt.dock i { color: #0369a1; }
+.pi-rs-sopt.on { border-color: #111; background: #f9fafb; }
+.fn-datebar { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.fn-rsv-btn { height: 36px; padding: 0 12px; border-radius: 999px; border: 1.5px solid #e5e7eb; background: #fff; color: #6b7280; font-size: 12.5px; font-weight: 800; cursor: pointer; font-family: inherit; display: inline-flex; align-items: center; gap: 5px; }
+.fn-rsv-btn b { font-weight: 900; }
+.fn-rsv-btn.on { border-color: #0058a3; color: #0058a3; background: #eff6ff; }
+.rv-date { font-size: 13px; font-weight: 900; color: #111; margin: 12px 2px 6px; display: flex; align-items: center; gap: 6px; }
+.rv-date small { font-size: 11px; color: #9ca3af; font-weight: 700; }
+.rv-date.go { cursor: pointer; }
+.rv-date.go small { color: #0058a3; }
+.rv-man { font-style: normal; color: #7c3aed; font-weight: 800; }
+.rv-dock { font-style: normal; color: #0369a1; font-weight: 800; }
+#fn-rsv-body .fm-item .fn-pal-chip { margin-right: 4px; }
+.pi-row .fn-icons { flex-wrap: wrap !important; justify-content: flex-end !important; max-width: 150px; row-gap: 5px !important; }
+.fn-ico.pi-dock { font-size: 11px !important; padding: 0 8px !important; height: 26px !important; }
+.pi-row .fn-chips { flex-wrap: wrap !important; }
+.fn-rsv-btn.dock { border-color: #7dd3fc; color: #0369a1; background: #e0f2fe; }
+/* 완료된 입고 수정 (2027-01-02) */
+.pi-edit { display: inline-flex; align-items: center; gap: 3px; height: 20px; padding: 0 8px; margin-left: 4px; border-radius: 999px; border: 1px solid #d1d5db; background: #fff; color: #374151; font-size: 10.5px; font-weight: 800; cursor: pointer; font-family: inherit; vertical-align: middle; }
+#pi-edit-sheet .tb-sheet { height: auto !important; max-height: 86vh !important; min-height: 0 !important; }
+.pe-list { border: 1px solid #eceef0; border-radius: 12px; overflow: hidden; margin-top: 10px; }
+.pe-row { display: flex; align-items: center; gap: 8px; padding: 10px; border-bottom: 1px solid #eceef0; }
+.pe-row:last-child { border-bottom: 0; }
+.pe-row.del { background: #fef2f2; }
+.pe-row.del .pe-who b { text-decoration: line-through; color: #9ca3af; }
+.pe-who { flex: 1; min-width: 0; }
+.pe-who b { display: block; font-size: 13.5px; font-weight: 900; color: #111; }
+.pe-who span { font-size: 11px; color: #6b7280; font-weight: 700; }
+.pe-stepper { display: flex; align-items: center; border: 1.5px solid #e5e7eb; border-radius: 999px; height: 36px; overflow: hidden; }
+.pe-step { width: 32px; height: 100%; border: 0; background: #fff; font-size: 17px; font-weight: 800; cursor: pointer; }
+.pe-qty { width: 46px; height: 100%; border: 0; text-align: center; font-size: 15px; font-weight: 900; outline: none; -moz-appearance: textfield; }
+.pe-qty::-webkit-inner-spin-button { -webkit-appearance: none; }
+.pe-del { height: 32px; padding: 0 10px; border-radius: 999px; border: 1px solid #fecaca; background: #fff; color: #dc2626; font-size: 12px; font-weight: 800; cursor: pointer; font-family: inherit; white-space: nowrap; }
+.pe-del.on { border-color: #d1d5db; color: #374151; }
+.pe-sum { text-align: right; font-size: 12.5px; color: #6b7280; font-weight: 700; margin: 10px 2px 0; }
+.pe-sum b { font-size: 17px; color: #111; }
